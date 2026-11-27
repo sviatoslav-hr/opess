@@ -1,11 +1,11 @@
 import { moveToLongAlgebraic } from '$lib/chess/algebraic';
 import { PieceColor } from '$lib/chess/basic';
 import { ChessBoard, chessMoveInfoEquals, type ChessMoveInfo } from '$lib/chess/engine';
+import JOBAVA_LONDON_PGN from '$lib/chess/openings/jobava-london.pgn?raw';
 import LONDON_SYSTEM_PGN from '$lib/chess/openings/london-system.pgn?raw';
 import QUEENS_PAWN_PGN from '$lib/chess/openings/queens-pawn.pgn?raw';
 import SCANDINAVIAN_PGN from '$lib/chess/openings/scandinavian.pgn?raw';
 import { PGN, type PGNMoveNode } from '$lib/chess/pgn';
-
 
 import { loadFen } from '$lib/chess/fen';
 
@@ -24,8 +24,9 @@ export function getOpenings(): Opening[] {
 	const openings: Opening[] = [];
 
 	addOpening(LONDON_SYSTEM_PGN);
-	addOpening(SCANDINAVIAN_PGN);
+	addOpening(JOBAVA_LONDON_PGN);
 	addOpening(QUEENS_PAWN_PGN);
+	addOpening(SCANDINAVIAN_PGN);
 
 	function addOpening(pgnString: string): void {
 		const [tree, pgnError] = PGN.parse(pgnString);
