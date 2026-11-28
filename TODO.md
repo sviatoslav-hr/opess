@@ -2,6 +2,11 @@
 
 ## Short-term
 
+- [ ] Put editor scale to the url query so it stays after reload (extract opening id from the name)
+- [ ] On the scale slider 100% should be in the middle
+- [ ] Put opening in both game and editor to the url query so it stays after reload
+- [ ] Scaling should scale to the center, not to the top left corner
+- [ ] Allow to change the opening in the editor (disable is opening is being played)
 - [x] Add "Scale" slider to Editor so keybinds is not the only way to change scale
 - [ ] Add arrow drawing for moves
 - [ ] Make short algebraic work in move history and in the Editor
@@ -20,6 +25,7 @@
 
 - [ ] Use chess board for manipulating the opening tree in the editor instead of custom node thing.
 - [ ] When player tries to do an invalid move, highlight why is it invalid.
+- [ ] Add a way to upload PGN from a real game and app should evaluate did the player played the opening correctly
 
 ## Features
 
