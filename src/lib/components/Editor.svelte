@@ -275,7 +275,7 @@
 				opening.name,
 				{
 					x: treeRect.x + PADDING_TEXT.x,
-					y: treeRect.y + PADDING.y + textMetrics.actualBoundingBoxAscent,
+					y: treeRect.y + treeRect.height / 2 + textMetrics.actualBoundingBoxAscent / 2,
 				},
 				textColor
 			);
