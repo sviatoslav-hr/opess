@@ -16,6 +16,7 @@
 
 ## Editor
 
+- [ ] Hide "Editor" view toggle button on production behind a flag (query?) _small_
 - [ ] Put opening in both game and editor to the url query so it stays after reload (extract opening id from the name) _small_
 - [ ] Allow to change the opening in the editor (disable is opening is being played) _small_
 - [ ] Instead of straight lines between move nodes, have `E` shaped lines _small_
