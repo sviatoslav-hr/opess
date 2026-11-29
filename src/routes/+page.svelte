@@ -28,7 +28,7 @@
 	type View = 'board' | 'editor';
 	const DEFAULT_VIEW: View = 'board';
 
-	let boardRotated = $state(false);
+	let boardRotation = $state<'white' | 'black'>('white');
 	let game = getInitialGame(INITIAL_FEN);
 	let gameView = $state.raw(getGameView());
 	let board = $derived(gameView.board);
@@ -100,7 +100,11 @@
 		});
 	}
 
-	function onFENChange(fenStr: string) {
+	function flipBoardRotation() {
+		boardRotation = boardRotation === 'white' ? 'black' : 'white';
+	}
+
+	function loadGameFromFen(fenStr: string) {
 		if (currentFenStr === fenStr) {
 			console.warn('[onFENChange] Got duplicate FEN change, skipping.');
 			return;
@@ -119,7 +123,7 @@
 		refreshGameView();
 	}
 
-	async function onMove(movePacked: ChessMove) {
+	async function movePiece(movePacked: ChessMove) {
 		if (isAutoPlayingMove) return;
 		const move = ChessMove.unpack(movePacked);
 
@@ -160,7 +164,7 @@
 		alert = null;
 	}
 
-	async function onOpeningSelected(opening: Opening) {
+	async function selectOpening(opening: Opening) {
 		if (isAutoPlayingMove) return;
 		const [nextGame, fenError] = ChessGame.fromFen(opening.fen, opening);
 		if (fenError) {
@@ -170,6 +174,7 @@
 		currentOpening = opening;
 		game = nextGame;
 		refreshGameView();
+		boardRotation = PieceColor.toString(opening.color);
 		autoMove = null;
 		alert = null;
 		await autoPlayOpeningOpponentMove(opening, null);
@@ -178,9 +183,21 @@
 		updateOpeningCompletionAlert();
 	}
 
-	async function onRestart(): Promise<void> {
-		if (!canRestart || !currentOpening) return;
-		await onOpeningSelected(currentOpening);
+	async function restartOpening(): Promise<void> {
+		if (!currentOpening) {
+			console.error('Cannot restart: no opening is selected.');
+			return;
+		}
+		if (!canRestart) {
+			// TODO: We should be able to restart while opening is moving...
+			console.error(
+				isAutoPlayingMove
+					? 'Cannot restart while the opponent is moving.'
+					: 'Cannot restart before you have made a move in this opening.'
+			);
+			return;
+		}
+		await selectOpening(currentOpening);
 	}
 
 	async function autoPlayOpeningOpponentMove(
@@ -224,7 +241,7 @@
 		}
 	}
 
-	function onUndo(): void {
+	function undoGameMove(): void {
 		if (!canUndo) return;
 
 		if (!game.undo()) return;
@@ -233,7 +250,7 @@
 		updateOpeningCompletionAlert();
 	}
 
-	function onRedo(): void {
+	function redoGameMove(): void {
 		if (!canRedo) return;
 		if (!game.redo()) {
 			alert = errorAlert('Failed to redo the recorded moves.');
@@ -273,20 +290,23 @@
 				class="w-96"
 				value={currentFenStr}
 				disabled={isAutoPlayingMove || !!currentOpening || canUndo}
-				onChange={onFENChange}
+				onChange={loadGameFromFen}
 			/>
 		</div>
 
 		<Board
 			{board}
-			{boardRotated}
-			{onMove}
+			rotation={boardRotation}
+			onMove={movePiece}
 			{autoMove}
 			class="min-w-0 flex-1"
 			coordinates={isCoordsInside ? 'inside' : 'outside'}
 		/>
 	{:else if view === 'editor'}
-		<Editor opening={currentOpening ?? openings[0]} onError={(error) => (alert = errorAlert(error))}>
+		<Editor
+			opening={currentOpening ?? openings[0]}
+			onError={(error) => (alert = errorAlert(error))}
+		>
 			{#snippet controls()}
 				<Button onClick={() => setView('board')}>Switch to Board</Button>
 			{/snippet}
@@ -301,12 +321,12 @@
 			<Button onClick={() => setView('editor')}>Switch to Editor</Button>
 			<div>{board.turnColor === PieceColor.WHITE ? 'White' : 'Black'}'s turn</div>
 			<Button onClick={() => (isCoordsInside = !isCoordsInside)}>Coordinates</Button>
-			<Button onClick={() => (boardRotated = !boardRotated)}>Rotate</Button>
-			<OpeningSelector {openings} disabled={isAutoPlayingMove} onSelected={onOpeningSelected} />
-			<Button onClick={onRestart} disabled={!canRestart}>Restart</Button>
+			<Button onClick={() => flipBoardRotation()}>Rotate</Button>
+			<OpeningSelector {openings} disabled={isAutoPlayingMove} onSelected={selectOpening} />
+			<Button onClick={restartOpening} disabled={!canRestart}>Restart</Button>
 			<div class="grid grid-cols-2 gap-2">
-				<Button onClick={onUndo} disabled={!canUndo}>Undo</Button>
-				<Button onClick={onRedo} disabled={!canRedo}>Redo</Button>
+				<Button onClick={undoGameMove} disabled={!canUndo}>Undo</Button>
+				<Button onClick={redoGameMove} disabled={!canRedo}>Redo</Button>
 			</div>
 			<MoveHistory moves={gameView.moves} appliedMoveCount={gameView.appliedMoveCount} />
 			{#if alert}

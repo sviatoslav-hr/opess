@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { FILE_CHARS, RANK_CHARS } from '$lib/chess/basic';
+	import { FILE_CHARS, RANK_CHARS, type PieceColorName } from '$lib/chess/basic';
 	import { ChessMove, ChessSquare, type ChessBoard } from '$lib/chess/engine';
 	import { PieceId } from '$lib/chess/piece';
 	import Piece from '$lib/components/Piece.svelte';
@@ -16,7 +16,7 @@
 
 	interface Props {
 		class?: string;
-		boardRotated?: boolean;
+		rotation?: PieceColorName;
 		board: ChessBoard;
 		coordinates?: Coordinates;
 		onMove: (move: ChessMove) => void | Promise<void>;
@@ -33,13 +33,14 @@
 
 	let {
 		class: classInput,
-		boardRotated,
+		rotation = 'white',
 		board,
 		coordinates = 'inside',
 		onMove,
 		autoMove = null,
 	}: Props = $props();
 	let lastMove = $derived(board.lastMove);
+	let whiteRotation = $derived(rotation === 'white');
 	let dragSourceSquare: ChessSquare | null = $state(null);
 	let dragTargetSquare: ChessSquare | null = $state(null);
 	let allowedMoves: ChessSquare[] | null = $derived.by(() => {
@@ -56,16 +57,10 @@
 	function getDisplayCoords(position: ChessSquare): Vector2 {
 		const fileIndex = ChessSquare.fileOf(position);
 		const rankIndex = ChessSquare.rankOf(position);
-		if (boardRotated) {
-			return {
-				x: FILE_CHARS.length - fileIndex - 1,
-				y: rankIndex,
-			};
+		if (whiteRotation) {
+			return { x: fileIndex, y: RANK_CHARS.length - rankIndex - 1 };
 		}
-		return {
-			x: fileIndex,
-			y: RANK_CHARS.length - rankIndex - 1,
-		};
+		return { x: FILE_CHARS.length - fileIndex - 1, y: rankIndex };
 	}
 
 	function getAutoMoveOffset(from: ChessSquare, to: ChessSquare): Vector2 {
@@ -144,7 +139,7 @@
 	<div
 		class={cn(
 			'@container-size relative flex size-[min(100cqw,100cqh)]',
-			boardRotated ? 'flex-col' : 'flex-col-reverse',
+			whiteRotation ? 'flex-col-reverse' : 'flex-col',
 			{
 				'pb-9 pl-9': coordinates === 'outside',
 			}
@@ -152,7 +147,7 @@
 	>
 		{#each RANK_CHARS as rank, rowIndex}
 			<div
-				class={cn('flex h-1/8 w-full bg-teal-900', { 'flex-row-reverse': boardRotated })}
+				class={cn('flex h-1/8 w-full bg-teal-900', { 'flex-row-reverse': !whiteRotation })}
 				bind:clientHeight={tileSizePx}
 			>
 				{#each FILE_CHARS as fileChar, fileIndex}
@@ -180,10 +175,10 @@
 					<div
 						class={cn('relative flex h-full w-1/8 items-center justify-center border-teal-500', {
 							'bg-teal-500': isWhiteSquare,
-							'border-t': rank === (boardRotated ? '1' : '8'),
-							'border-b': rank === (boardRotated ? '8' : '1'),
-							'border-r': fileChar === (boardRotated ? 'a' : 'h'),
-							'border-l': fileChar === (boardRotated ? 'h' : 'a'),
+							'border-t': rank === (whiteRotation ? '8' : '1'),
+							'border-b': rank === (whiteRotation ? '1' : '8'),
+							'border-r': fileChar === (whiteRotation ? 'h' : 'a'),
+							'border-l': fileChar === (whiteRotation ? 'a' : 'h'),
 						})}
 						data-position={position}
 						role="gridcell"
@@ -205,10 +200,7 @@
 								)}
 							></div>
 						{/if}
-						{#if showDebugCoords}
-							<div class="absolute top-1 left-1 z-10">{fileChar}{rank}</div>
-						{/if}
-						{#if coordinates === 'inside' && ((!boardRotated && fileChar === 'a') || (boardRotated && fileChar === 'h'))}
+						{#if coordinates === 'inside' && ((whiteRotation && fileChar === 'a') || (!whiteRotation && fileChar === 'h'))}
 							<div
 								class={cn('absolute top-0 left-1 z-10 text-[2.5cqh] font-semibold', {
 									'text-teal-900': isWhiteSquare,
@@ -218,7 +210,7 @@
 								{rank}
 							</div>
 						{/if}
-						{#if coordinates === 'inside' && ((!boardRotated && rank === '1') || (boardRotated && rank === '8'))}
+						{#if coordinates === 'inside' && ((whiteRotation && rank === '1') || (!whiteRotation && rank === '8'))}
 							<div
 								class={cn('absolute right-1 bottom-0 z-10 text-base text-[2.5cqh] font-semibold', {
 									'text-teal-900': isWhiteSquare,
@@ -245,6 +237,9 @@
 								<Piece id={piece} class="h-full w-full cursor-pointer" />
 							</div>
 						{/if}
+						{#if showDebugCoords}
+							<div class="absolute top-1 left-1 z-10">{fileChar}{rank}</div>
+						{/if}
 					</div>
 				{/each}
 			</div>
@@ -254,7 +249,7 @@
 			<div
 				class={cn(
 					'absolute top-0 left-0 flex h-[100cqh] w-9 items-center justify-around text-[2.5cqh] font-semibold text-teal-500',
-					boardRotated ? 'flex-col' : 'flex-col-reverse'
+					whiteRotation ? 'flex-col-reverse' : 'flex-col'
 				)}
 			>
 				{#each RANK_CHARS as rank}
@@ -264,7 +259,7 @@
 			<div
 				class={cn(
 					'absolute right-0 bottom-0 flex h-9 w-[100cqh] items-center justify-center text-base text-[2.5cqh] font-semibold text-teal-500',
-					{ 'flex-row-reverse': boardRotated }
+					{ 'flex-row-reverse': !whiteRotation }
 				)}
 			>
 				{#each FILE_CHARS as col}

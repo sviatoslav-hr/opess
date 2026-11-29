@@ -3,7 +3,6 @@
 ## Board
 
 - [ ] Add clear button for openings selector _small_
-- [ ] Board should rotate accordingly to the current color (but also respect the rotation button) _small_
 - [ ] Improve colors for the board _medium_ **UI**
 - [ ] Improve buttons layout on the board _medium_ **UI**
 - [ ] Show taken pieces and score (piece difference) _medium_

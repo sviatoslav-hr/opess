@@ -5,7 +5,8 @@ export const PieceColor = {
 	opposite: oppositeColor,
 };
 export type PieceColor = (typeof PieceColor)[NonFunctionKeys<typeof PieceColor>];
-function colorToString(color: PieceColor): string {
+export type PieceColorName = 'white' | 'black';
+function colorToString(color: PieceColor): PieceColorName {
 	return color === PieceColor.WHITE ? 'white' : 'black';
 }
 function oppositeColor(color: PieceColor): PieceColor {
