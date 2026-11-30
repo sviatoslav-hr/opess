@@ -22,6 +22,7 @@ function makeOpening(pgn: string): Opening {
 	const [tree, error] = PGN.parse(pgn);
 	if (error) throw new Error(`Failed to parse test PGN: ${JSON.stringify(error)}`);
 	return {
+		id: 'test_opening',
 		name: 'Test Opening',
 		color: PieceColor.WHITE,
 		fen: tree.fen,

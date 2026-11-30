@@ -14,6 +14,7 @@ import { loadFen } from '$lib/chess/fen';
 //       is valid based on the opening.
 
 export interface Opening {
+	id: string;
 	name: string;
 	fen: string;
 	color: PieceColor;
@@ -36,8 +37,10 @@ export function getOpenings(): Opening[] {
 			});
 		}
 		const playerColor = tree.tags['Color'] === 'White' ? PieceColor.WHITE : PieceColor.BLACK;
+		const name = tree.tags['Name'] ?? 'Unknown';
 		const opening: Opening = {
-			name: tree.tags['Name'] ?? 'Unknown',
+			id: openingIdFromName(name),
+			name: name,
 			color: playerColor,
 			rootNodes: tree.roots,
 			fen: tree.fen,
@@ -45,6 +48,14 @@ export function getOpenings(): Opening[] {
 		openings.push(opening);
 	}
 	return openings;
+}
+
+export function openingIdFromName(openingName: string): string {
+	const id = openingName
+		.replace(/[^A-Za-z ]/g, '')
+		.toLowerCase()
+		.replaceAll(' ', '_');
+	return id;
 }
 
 export function matchOpeningNextNode(

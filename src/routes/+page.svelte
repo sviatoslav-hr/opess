@@ -22,8 +22,11 @@
 	import MoveHistory from '$lib/components/MoveHistory.svelte';
 	import OpeningSelector from '$lib/components/OpeningSelector.svelte';
 	import { sleep } from '$lib/utils';
+	import { onMount } from 'svelte';
 
 	const AUTO_MOVE_DURATION_MS = 160;
+	const VIEW_URL_KEY = 'view';
+	const OPENING_URL_KEY = 'opening';
 
 	type View = 'board' | 'editor';
 	const DEFAULT_VIEW: View = 'board';
@@ -48,19 +51,24 @@
 			!isAutoPlayingMove &&
 			gameView.moves.some((move) => move.color === currentOpening?.color)
 	);
-	let title = $state('Opess');
+	const title = page.url.href.includes('localhost') ? 'Opess (dev)' : 'Opess';
 	let isCoordsInside = $state(true);
 	let view = $derived.by(() => {
-		if (browser) {
-			return parseView(page.url.searchParams.get('view'));
-		}
+		if (browser) return parseView(page.url.searchParams.get(VIEW_URL_KEY));
 		return DEFAULT_VIEW;
 	});
-	if (browser) {
-		if (location?.href.includes('localhost')) {
-			title = 'Opess (dev)';
+
+	onMount(() => {
+		if (browser) {
+			const openingId = page.url.searchParams.get(OPENING_URL_KEY);
+			const opening = openings.find((o) => o.id === openingId) ?? null;
+			if (opening) {
+				selectOpening(opening);
+			} else if (openingId) {
+				console.error('Uknown opening id: ' + openingId);
+			}
 		}
-	}
+	});
 
 	function getInitialGame(fenStr: string): ChessGame {
 		const [game, initialFenError] = ChessGame.fromFen(fenStr);
@@ -91,13 +99,7 @@
 
 	async function setView(nextView: View): Promise<void> {
 		alert = null;
-		const url = new URL(page.url);
-		url.searchParams.set('view', nextView);
-		await goto(url, {
-			replaceState: true,
-			noScroll: true,
-			keepFocus: true,
-		});
+		await saveUrlParam(VIEW_URL_KEY, nextView);
 	}
 
 	function flipBoardRotation() {
@@ -177,6 +179,7 @@
 		boardRotation = PieceColor.toString(opening.color);
 		autoMove = null;
 		alert = null;
+		await saveUrlParam(OPENING_URL_KEY, opening.id);
 		await autoPlayOpeningOpponentMove(opening, null);
 		game.finishSetup();
 		refreshGameView();
@@ -277,6 +280,16 @@
 		if (nextMovesCount > 0) return null;
 		return `Opening complete: ${currentOpening.name}.`;
 	}
+
+	async function saveUrlParam(key: string, value: string): Promise<void> {
+		const url = new URL(page.url);
+		url.searchParams.set(key, value);
+		await goto(url, {
+			replaceState: true,
+			noScroll: true,
+			keepFocus: true,
+		});
+	}
 </script>
 
 <svelte:head>
@@ -322,7 +335,12 @@
 			<div>{board.turnColor === PieceColor.WHITE ? 'White' : 'Black'}'s turn</div>
 			<Button onClick={() => (isCoordsInside = !isCoordsInside)}>Coordinates</Button>
 			<Button onClick={() => flipBoardRotation()}>Rotate</Button>
-			<OpeningSelector {openings} disabled={isAutoPlayingMove} onSelected={selectOpening} />
+			<OpeningSelector
+				{openings}
+				selectedId={currentOpening?.id ?? null}
+				disabled={isAutoPlayingMove}
+				onSelected={selectOpening}
+			/>
 			<Button onClick={restartOpening} disabled={!canRestart}>Restart</Button>
 			<div class="grid grid-cols-2 gap-2">
 				<Button onClick={undoGameMove} disabled={!canUndo}>Undo</Button>

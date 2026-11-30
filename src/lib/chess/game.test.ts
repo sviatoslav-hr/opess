@@ -28,6 +28,7 @@ function createOpeningGame(
 	if (error) throw new Error(`Failed to parse test PGN: ${JSON.stringify(error)}`);
 	return [
 		createGame(line.fen, {
+			id: 'test_opening',
 			name: 'Test opening',
 			fen: line.fen,
 			color,
