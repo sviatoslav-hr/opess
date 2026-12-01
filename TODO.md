@@ -3,6 +3,8 @@
 ## Board
 
 - [ ] Add clear button for openings selector _small_
+- [ ] Autoscroll history to the bottom after a new move (when there is a scroll) _small_
+- [ ] Stylize history scrollbar _small_
 - [ ] Improve colors for the board _medium_ **UI**
 - [ ] Improve buttons layout on the board _medium_ **UI**
 - [ ] Show taken pieces and score (piece difference) _medium_

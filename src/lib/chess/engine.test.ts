@@ -1039,6 +1039,38 @@ describe('chess/engine', () => {
 			expect(board.moveHistory).toEqual([]);
 		});
 
+		it('keeps only applied captures when cloning a board', () => {
+			const board = boardFromFen(INITIAL_FEN);
+			board.generateLegalMoves();
+			for (const [from, to] of [
+				['e2', 'e4'],
+				['d7', 'd5'],
+				['e4', 'd5'],
+				['d8', 'd5'],
+			] as const) {
+				expect(board.makeMove(from, to)).not.toBeNull();
+			}
+			expect(board.capturedPieces).toEqual([[PieceId.BLACK_PAWN], [PieceId.WHITE_PAWN]]);
+			expect(board.undoMove()).toBe(true);
+			expect(board.capturedPieces).toEqual([[PieceId.BLACK_PAWN], []]);
+
+			const clone = board.clone();
+			expect(clone.capturedPieces).toEqual([[PieceId.BLACK_PAWN], []]);
+			expect(clone.undoMove()).toBe(true);
+			expect(clone.capturedPieces).toEqual([[], []]);
+			expect(board.capturedPieces).toEqual([[PieceId.BLACK_PAWN], []]);
+		});
+
+		it('does not carry captures over when loading a new FEN', () => {
+			const board = boardFromFen('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 12');
+			board.generateLegalMoves();
+			expect(board.makeMove('e5', 'd6')).not.toBeNull();
+			expect(board.capturedPieces).toEqual([[PieceId.BLACK_PAWN], []]);
+
+			expect(loadFenError(board, INITIAL_FEN)).toBeUndefined();
+			expect(board.capturedPieces).toEqual([[], []]);
+		});
+
 		it('keeps one recorded sequence while navigating repeated half-moves', () => {
 			const board = boardFromFen(INITIAL_FEN);
 			board.generateLegalMoves();

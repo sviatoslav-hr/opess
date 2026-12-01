@@ -52,21 +52,18 @@
 			gameView.moves.some((move) => move.color === currentOpening?.color)
 	);
 	const title = page.url.href.includes('localhost') ? 'Opess (dev)' : 'Opess';
+	const view = $derived(
+		browser ? parseView(page.url.searchParams.get(VIEW_URL_KEY)) : DEFAULT_VIEW
+	);
 	let isCoordsInside = $state(true);
-	let view = $derived.by(() => {
-		if (browser) return parseView(page.url.searchParams.get(VIEW_URL_KEY));
-		return DEFAULT_VIEW;
-	});
 
 	onMount(() => {
-		if (browser) {
-			const openingId = page.url.searchParams.get(OPENING_URL_KEY);
-			const opening = openings.find((o) => o.id === openingId) ?? null;
-			if (opening) {
-				selectOpening(opening);
-			} else if (openingId) {
-				console.error('Uknown opening id: ' + openingId);
-			}
+		const openingId = page.url.searchParams.get(OPENING_URL_KEY);
+		const opening = openings.find((o) => o.id === openingId) ?? null;
+		if (opening) {
+			selectOpening(opening);
+		} else if (openingId) {
+			console.error('Uknown opening id: ' + openingId);
 		}
 	});
 

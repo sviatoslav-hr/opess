@@ -33,6 +33,7 @@ export const PieceId = {
 	toWhite: toWhitePiece,
 
 	nameOf: getPieceName,
+	valueOf: getPieceValue,
 	colorOf: getPieceColor,
 	colorEquals: pieceColorEquals,
 	parse: parsePieceId,
@@ -192,6 +193,24 @@ function getPieceName(piece: PieceId): string {
 function parsePieceId(val: number): PieceId | null {
 	if (PieceId.is(val)) return val;
 	return null;
+}
+
+const PIECE_VALUES: Record<PieceId, number> = {
+	[PieceId.WHITE_PAWN]: 1,
+	[PieceId.WHITE_KNIGHT]: 3,
+	[PieceId.WHITE_BISHOP]: 3,
+	[PieceId.WHITE_ROOK]: 5,
+	[PieceId.WHITE_QUEEN]: 9,
+	[PieceId.WHITE_KING]: 999,
+	[PieceId.BLACK_PAWN]: 1,
+	[PieceId.BLACK_KNIGHT]: 3,
+	[PieceId.BLACK_BISHOP]: 3,
+	[PieceId.BLACK_ROOK]: 5,
+	[PieceId.BLACK_QUEEN]: 9,
+	[PieceId.BLACK_KING]: 999,
+};
+function getPieceValue(piece: PieceId): number {
+	return PIECE_VALUES[piece];
 }
 
 type NonFunctionKeys<T> = { [P in keyof T]: T[P] extends Function ? never : P }[keyof T];

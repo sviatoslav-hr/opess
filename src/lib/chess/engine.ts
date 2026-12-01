@@ -37,6 +37,9 @@ export class ChessBoard {
 	readonly moveHistory: ChessMoveRecord[] = [];
 	appliedMoveCount = 0;
 	readonly legalMovesThisTurn: ChessMove[] = [];
+	/** [white, black] */
+	readonly capturedPieces: [PieceId[], PieceId[]] = [[], []];
+
 	private readonly pseudoLegalMoves: ChessMove[] = [];
 	/** [white, black] */
 	private readonly kingSquares: [ChessSquare | null, ChessSquare | null] = [null, null];
@@ -177,6 +180,17 @@ export class ChessBoard {
 	undoMove(skipGeneration = false): boolean {
 		if (!this.canUndo) return false;
 		const record = this.moveHistory[this.appliedMoveCount - 1];
+		const capturedPiece = ChessMove.capturedPieceOf(record.move);
+		if (capturedPiece) {
+			const removedPiece = this.capturedPieces[ChessMove.colorOf(record.move)].pop();
+			if (removedPiece !== capturedPiece) {
+				console.error(
+					`Cannot undo ${ChessMove.toString(record.move)}: capture list does not match the move record.`,
+					{ expectedPiece: capturedPiece, actualPiece: removedPiece }
+				);
+				return false;
+			}
+		}
 		this.appliedMoveCount--;
 		this.reverseTemporaryMove(record, skipGeneration);
 		return true;
@@ -187,6 +201,10 @@ export class ChessBoard {
 		if (!this.legalMovesGenerated) this.generateLegalMoves();
 		const record = this.moveHistory[this.appliedMoveCount];
 		if (!this.applyTemporaryMove(record.move)) return false;
+		const capturedPiece = ChessMove.capturedPieceOf(record.move);
+		if (capturedPiece) {
+			this.capturedPieces[ChessMove.colorOf(record.move)].push(capturedPiece);
+		}
 		this.appliedMoveCount++;
 		if (!skipGeneration) this.generateLegalMoves();
 		return true;
@@ -198,6 +216,10 @@ export class ChessBoard {
 		// NOTE: A real move starts a new continuation. Temporary calculations never get here.
 		this.moveHistory.length = this.appliedMoveCount;
 		this.moveHistory.push(record);
+		const capturedPiece = ChessMove.capturedPieceOf(record.move);
+		if (capturedPiece) {
+			this.capturedPieces[ChessMove.colorOf(record.move)].push(capturedPiece);
+		}
 		this.appliedMoveCount++;
 		return true;
 	}
@@ -652,6 +674,8 @@ export class ChessBoard {
 		this.legalMovesGenerated = false;
 		this.legalMovesThisTurn.length = 0;
 		this.pseudoLegalMoves.length = 0;
+		this.capturedPieces[PieceColor.WHITE].length = 0;
+		this.capturedPieces[PieceColor.BLACK].length = 0;
 	}
 
 	clone(): ChessBoard {
@@ -670,6 +694,8 @@ export class ChessBoard {
 		newBoard.appliedMoveCount = this.appliedMoveCount;
 		newBoard.legalMovesThisTurn.push(...this.legalMovesThisTurn);
 		newBoard.pseudoLegalMoves.push(...this.pseudoLegalMoves);
+		newBoard.capturedPieces[PieceColor.WHITE].push(...this.capturedPieces[PieceColor.WHITE]);
+		newBoard.capturedPieces[PieceColor.BLACK].push(...this.capturedPieces[PieceColor.BLACK]);
 		return newBoard;
 	}
 }

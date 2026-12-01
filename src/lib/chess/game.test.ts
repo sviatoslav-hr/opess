@@ -7,6 +7,7 @@ import { boardToFen, INITIAL_FEN } from '$lib/chess/fen';
 import { ChessGame } from '$lib/chess/game';
 import type { Opening } from '$lib/chess/openings';
 import { PGN, countPGNNextMoveVariations, type PGNMoveNode } from '$lib/chess/pgn';
+import { PieceId } from '$lib/chess/piece';
 
 function createGame(fen = INITIAL_FEN, opening: Opening | null = null): ChessGame {
 	const [game, error] = ChessGame.fromFen(fen, opening);
@@ -115,6 +116,21 @@ describe('ChessGame', () => {
 		// Redo swaps in its staged board rather than exposing a partially replayed turn.
 		expect(game.board).not.toBe(undoneBoard);
 		expect(boardToFen(undoneBoard)).toBe(INITIAL_FEN);
+	});
+
+	it('preserves earlier captures when redoing a later capture', () => {
+		const game = createGame();
+		for (const move of ['e4', 'd5', 'exd5', 'Qxd5']) {
+			playMove(game, move);
+			game.completeTurn();
+		}
+		expect(game.undo()).toBe(true);
+		expect(game.board.capturedPieces).toEqual([[PieceId.BLACK_PAWN], []]);
+		redo(game);
+		expect(game.board.capturedPieces).toEqual([[PieceId.BLACK_PAWN], [PieceId.WHITE_PAWN]]);
+		expect(game.undo()).toBe(true);
+		expect(game.undo()).toBe(true);
+		expect(game.board.capturedPieces).toEqual([[], []]);
 	});
 
 	it('undoes and redoes one half-move at a time in free play', () => {

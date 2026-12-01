@@ -9,9 +9,12 @@ import { PGN, type PGNMoveNode } from '$lib/chess/pgn';
 
 import { loadFen } from '$lib/chess/fen';
 
-// PERF: This whole thing must be rebuilt.
-//       We need the functionality to quickly check if certain move
-//       is valid based on the opening.
+const OPENING_PGNS = [
+	LONDON_SYSTEM_PGN,
+	JOBAVA_LONDON_PGN,
+	QUEENS_PAWN_PGN,
+	SCANDINAVIAN_PGN,
+] as const;
 
 export interface Opening {
 	id: string;
@@ -22,14 +25,9 @@ export interface Opening {
 }
 
 export function getOpenings(): Opening[] {
-	const openings: Opening[] = [];
+	return OPENING_PGNS.map(parseOpeningPGN);
 
-	addOpening(LONDON_SYSTEM_PGN);
-	addOpening(JOBAVA_LONDON_PGN);
-	addOpening(QUEENS_PAWN_PGN);
-	addOpening(SCANDINAVIAN_PGN);
-
-	function addOpening(pgnString: string): void {
+	function parseOpeningPGN(pgnString: string): Opening {
 		const [tree, pgnError] = PGN.parse(pgnString);
 		if (pgnError) {
 			throw new Error(`Failed to parse PGN: ${pgnError.type}`, {
@@ -38,16 +36,14 @@ export function getOpenings(): Opening[] {
 		}
 		const playerColor = tree.tags['Color'] === 'White' ? PieceColor.WHITE : PieceColor.BLACK;
 		const name = tree.tags['Name'] ?? 'Unknown';
-		const opening: Opening = {
+		return {
 			id: openingIdFromName(name),
 			name: name,
 			color: playerColor,
 			rootNodes: tree.roots,
 			fen: tree.fen,
 		};
-		openings.push(opening);
 	}
-	return openings;
 }
 
 export function openingIdFromName(openingName: string): string {
