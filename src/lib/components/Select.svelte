@@ -67,7 +67,7 @@
 			aria-invalid={Boolean(error)}
 			aria-describedby={id && (error ? `${id}-error` : helpText ? `${id}-help` : undefined)}
 			class={cn(
-				'h-10 w-full appearance-none rounded border bg-teal-900 px-3 pr-9 text-sm transition-colors outline-none',
+				'w-full appearance-none rounded border-(length:--spacing-border) bg-teal-900 px-3 py-2 pr-8 text-base font-medium text-ellipsis transition-colors outline-none',
 				'focus:bg-teal-800',
 				error ? 'border-red-500 focus:border-red-500' : 'border-teal-500 focus:border-teal-600',
 				disabled && 'cursor-not-allowed border-teal-700 bg-teal-950 text-emerald-50/60',
@@ -77,13 +77,21 @@
 			onblur={onBlur}
 		>
 			{#if placeholder}
-				<option class="disabled:text-emerald-50/50" value="" disabled={required}>
+				<option
+					class="w-full text-base font-medium disabled:text-emerald-50/50"
+					value=""
+					disabled={required}
+				>
 					{placeholder}
 				</option>
 			{/if}
 
 			{#each options as option (option.value)}
-				<option class="disabled:text-emerald-50/50" value={option.value} disabled={option.disabled}>
+				<option
+					class="w-full text-base font-medium last:rounded-b disabled:text-emerald-50/50"
+					value={option.value}
+					disabled={option.disabled}
+				>
 					{option.label}
 				</option>
 			{/each}

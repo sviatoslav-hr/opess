@@ -17,7 +17,7 @@
 	{type}
 	{disabled}
 	class={cn(
-		'rounded border border-teal-500 bg-teal-900 px-3 py-2',
+		'rounded border-(length:--spacing-border) border-teal-500 bg-teal-900 px-3 py-2 font-medium',
 		disabled ? 'cursor-not-allowed opacity-50' : 'hover:cursor-pointer hover:bg-teal-800',
 		classInput
 	)}

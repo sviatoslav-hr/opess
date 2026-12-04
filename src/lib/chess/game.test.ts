@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { calculateMoveFromAlgebraic } from '$lib/chess/algebraic';
 import { PieceColor } from '$lib/chess/basic';
@@ -131,6 +131,39 @@ describe('ChessGame', () => {
 		expect(game.undo()).toBe(true);
 		expect(game.undo()).toBe(true);
 		expect(game.board.capturedPieces).toEqual([[], []]);
+	});
+
+	it('stops undo on a capture mismatch without removing the mismatched piece', () => {
+		const [game, [e4, d5, exd5, nf6]] = createOpeningGame('1. e4 d5 2. exd5 Nf6');
+		playOpeningNode(game, e4);
+		playOpeningNode(game, d5);
+		game.completeTurn();
+		playOpeningNode(game, exd5);
+		const afterCapture = boardToFen(game.board);
+		const legalMoves = [...game.board.legalMovesThisTurn];
+		playOpeningNode(game, nf6);
+		game.completeTurn();
+		const captures = game.board.capturedPieces[PieceColor.WHITE];
+		captures[0] = PieceId.BLACK_KNIGHT;
+
+		const log = vi
+			.spyOn(console, 'error')
+			.mockImplementationOnce(() => {})
+			.mockImplementation(() => {
+				throw new Error('Undo retried a failed move');
+			});
+		try {
+			expect(game.undo()).toBe(false);
+			expect(log).toHaveBeenCalledTimes(1);
+			expect(captures).toEqual([PieceId.BLACK_KNIGHT]);
+			expect(game.board.appliedMoveCount).toBe(3);
+			expect(boardToFen(game.board)).toBe(afterCapture);
+			expect(game.board.legalMovesGenerated).toBe(true);
+			expect(game.board.legalMovesThisTurn).toEqual(legalMoves);
+			expect(game.currentOpeningNode).toBe(exd5);
+		} finally {
+			log.mockRestore();
+		}
 	});
 
 	it('undoes and redoes one half-move at a time in free play', () => {

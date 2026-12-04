@@ -6,4 +6,6 @@
 
 @theme {
 	--color-transparent: transparent;
+	--spacing-border: 2px;
+	--radius: 4px;
 }

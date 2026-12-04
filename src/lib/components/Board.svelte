@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { FILE_CHARS, RANK_CHARS, type PieceColorName } from '$lib/chess/basic';
+	import { FILE_CHARS, PieceColor, RANK_CHARS, type PieceColorName } from '$lib/chess/basic';
 	import { ChessMove, ChessSquare, type ChessBoard } from '$lib/chess/engine';
 	import { PieceId } from '$lib/chess/piece';
 	import Piece from '$lib/components/Piece.svelte';
 	import { isEven, isOdd } from '$lib/number';
 	import { cn } from '$lib/utils';
+	import ScoreLine from './ScoreLine.svelte';
 
 	export interface AutoMove {
 		from: ChessSquare;
@@ -30,6 +31,9 @@
 
 	let tileSizePx = $state(0);
 	let mousePosition = $state({ x: 0, y: 0 });
+	const showPieceLines = true;
+	const showDebugCoords = false;
+	const showDebugBorders = false;
 
 	let {
 		class: classInput,
@@ -50,7 +54,6 @@
 		);
 		return legalMoves.map((m) => ChessMove.toSquareOf(m));
 	});
-	const showDebugCoords = false;
 
 	let dragImage: HTMLElement | null = null;
 
@@ -135,14 +138,24 @@
 
 <svelte:window on:pointermove={handlePointerMove} />
 
-<div class={cn('@container-size relative flex items-center justify-center', classInput)}>
+<div
+	style="--board-size: max(0px, min(calc(100cqw - var(--rank-label-width, 0px)), calc(100cqh - 2 * var(--piece-line-height, 0px) - var(--file-label-height, 0px))))"
+	class={cn(
+		'@container-size relative flex items-center justify-center ',
+		{
+			'[--rank-label-width:--spacing(9)]': coordinates === 'outside',
+			'[--file-label-height:--spacing(9)]': coordinates === 'outside',
+			'[--piece-line-height:--spacing(9)]': showPieceLines,
+			'border border-red-500': showDebugBorders,
+		},
+		classInput
+	)}
+>
 	<div
 		class={cn(
-			'@container-size relative flex size-[min(100cqw,100cqh)]',
+			'@container-size relative -top-[calc(var(--rank-label-width,0px)/2)] left-[calc(var(--file-label-height,0px)/2)] flex size-(--board-size)',
 			whiteRotation ? 'flex-col-reverse' : 'flex-col',
-			{
-				'pb-9 pl-9': coordinates === 'outside',
-			}
+			{}
 		)}
 	>
 		{#each RANK_CHARS as rank, rowIndex}
@@ -175,10 +188,10 @@
 					<div
 						class={cn('relative flex h-full w-1/8 items-center justify-center border-teal-500', {
 							'bg-teal-500': isWhiteSquare,
-							'border-t': rank === (whiteRotation ? '8' : '1'),
-							'border-b': rank === (whiteRotation ? '1' : '8'),
-							'border-r': fileChar === (whiteRotation ? 'h' : 'a'),
-							'border-l': fileChar === (whiteRotation ? 'a' : 'h'),
+							'border-t-(length:--spacing-border)': rank === (whiteRotation ? '8' : '1'),
+							'border-b-(length:--spacing-border)': rank === (whiteRotation ? '1' : '8'),
+							'border-r-(length:--spacing-border)': fileChar === (whiteRotation ? 'h' : 'a'),
+							'border-l-(length:--spacing-border)': fileChar === (whiteRotation ? 'a' : 'h'),
 						})}
 						data-position={position}
 						role="gridcell"
@@ -248,8 +261,11 @@
 		{#if coordinates === 'outside'}
 			<div
 				class={cn(
-					'absolute top-0 left-0 flex h-[100cqh] w-9 items-center justify-around text-[2.5cqh] font-semibold text-teal-500',
-					whiteRotation ? 'flex-col-reverse' : 'flex-col'
+					'absolute top-0 -left-(--rank-label-width) flex h-full w-(--rank-label-width) items-center justify-around  text-[2.5cqh] font-semibold text-teal-500',
+					whiteRotation ? 'flex-col-reverse' : 'flex-col',
+					{
+						'border border-blue-500': showDebugBorders,
+					}
 				)}
 			>
 				{#each RANK_CHARS as rank}
@@ -258,14 +274,37 @@
 			</div>
 			<div
 				class={cn(
-					'absolute right-0 bottom-0 flex h-9 w-[100cqh] items-center justify-center text-base text-[2.5cqh] font-semibold text-teal-500',
-					{ 'flex-row-reverse': !whiteRotation }
+					'absolute right-0 -bottom-(--file-label-height) flex h-(--file-label-height) w-full items-center justify-center text-base text-[2.5cqh] font-semibold text-teal-500',
+					{ 'flex-row-reverse': !whiteRotation, 'border border-blue-500': showDebugBorders }
 				)}
 			>
 				{#each FILE_CHARS as col}
 					<div class="w-1/8 text-center">{col}</div>
 				{/each}
 			</div>
+		{/if}
+
+		{#if showPieceLines}
+			<ScoreLine
+				class={cn('absolute left-0 h-(--piece-line-height) w-full', {
+					'border border-green-500': showDebugBorders,
+					'-top-(--piece-line-height)': whiteRotation,
+					'-bottom-[calc(var(--piece-line-height,0px)+var(--file-label-height,0px))]':
+						!whiteRotation,
+				})}
+				{board}
+				color={PieceColor.BLACK}
+			/>
+			<ScoreLine
+				class={cn('absolute left-0 h-(--piece-line-height) w-full', {
+					'border border-green-500': showDebugBorders,
+					'-bottom-[calc(var(--piece-line-height,0px)+var(--file-label-height,0px))]':
+						whiteRotation,
+					'-top-(--piece-line-height)': !whiteRotation,
+				})}
+				{board}
+				color={PieceColor.WHITE}
+			/>
 		{/if}
 	</div>
 </div>

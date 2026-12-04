@@ -3,13 +3,15 @@
 	import { cn, debounce } from '$lib/utils';
 
 	interface Props {
+		id?: string;
 		class?: string;
 		value: string;
 		disabled?: boolean;
 		onChange?: (fen: string) => void;
 	}
 
-	let { class: className, value, disabled = false, onChange }: Props = $props();
+	const generatedId = $props.id();
+	let { id = generatedId, class: className, value, disabled = false, onChange }: Props = $props();
 	let isValid = $state(true);
 
 	const debouncedValidate = debounce((newValue: string) => {
@@ -32,12 +34,13 @@
 </script>
 
 <textarea
+	{id}
 	bind:value
 	{disabled}
 	oninput={onInput}
 	class={cn(
-		'max-w-[200px] resize-none rounded-md border px-3 py-2 outline-0',
-		isValid ? 'border-gray-300' : 'border-red-500',
+		'max-w-50 resize-none rounded border-(length:--spacing-border) px-3 py-2 outline-0',
+		isValid ? 'border-teal-700' : 'border-red-500',
 		disabled && 'cursor-not-allowed opacity-60',
 		className
 	)}

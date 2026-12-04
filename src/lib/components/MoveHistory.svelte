@@ -36,7 +36,12 @@
 	});
 </script>
 
-<div class={cn('rounded-md border border-teal-500 bg-teal-900/50 px-3 py-2', classInput)}>
+<div
+	class={cn(
+		'rounded border-(length:--spacing-border) border-teal-700 bg-teal-900/50 px-3 py-2',
+		classInput
+	)}
+>
 	<div class="mb-2 text-sm font-semibold">Move History</div>
 	{#if rows.length === 0}
 		<div class="text-sm opacity-50">No moves yet.</div>

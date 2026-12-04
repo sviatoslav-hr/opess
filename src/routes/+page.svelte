@@ -21,7 +21,7 @@
 	import FenInput from '$lib/components/FenInput.svelte';
 	import MoveHistory from '$lib/components/MoveHistory.svelte';
 	import OpeningSelector from '$lib/components/OpeningSelector.svelte';
-	import { sleep } from '$lib/utils';
+	import { cn, sleep } from '$lib/utils';
 	import { onMount } from 'svelte';
 
 	const AUTO_MOVE_DURATION_MS = 160;
@@ -244,9 +244,13 @@
 	function undoGameMove(): void {
 		if (!canUndo) return;
 
-		if (!game.undo()) return;
+		const didUndo = game.undo();
 		refreshGameView();
 		autoMove = null;
+		if (!didUndo) {
+			alert = errorAlert('Failed to undo the recorded moves.');
+			return;
+		}
 		updateOpeningCompletionAlert();
 	}
 
@@ -329,7 +333,14 @@
 	{#if view === 'board'}
 		<div class="flex w-48 shrink-0 flex-col justify-center gap-2 self-start">
 			<Button onClick={() => setView('editor')}>Switch to Editor</Button>
-			<div>{board.turnColor === PieceColor.WHITE ? 'White' : 'Black'}'s turn</div>
+			<div
+				class={cn('h-10 content-center rounded text-center text-base font-medium', {
+					'bg-white text-black ': board.turnColor === PieceColor.WHITE,
+					'bg-black text-white': board.turnColor === PieceColor.BLACK,
+				})}
+			>
+				{board.turnColor === PieceColor.WHITE ? 'White' : 'Black'}'s turn
+			</div>
 			<Button onClick={() => (isCoordsInside = !isCoordsInside)}>Coordinates</Button>
 			<Button onClick={() => flipBoardRotation()}>Rotate</Button>
 			<OpeningSelector

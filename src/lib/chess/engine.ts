@@ -129,6 +129,20 @@ export class ChessBoard {
 		}
 	}
 
+	calculatePiecesScore(color: PieceColor): number {
+		let whiteScore = 0;
+		let blackScore = 0;
+		for (const [, piece] of this.iteratePieces()) {
+			if (PieceId.colorOf(piece) === PieceColor.WHITE) {
+				whiteScore += PieceId.valueOf(piece);
+			} else {
+				blackScore += PieceId.valueOf(piece);
+			}
+		}
+		if (color === PieceColor.WHITE) return whiteScore - blackScore;
+		return blackScore - whiteScore;
+	}
+
 	findMove(
 		from: ChessSquare | ChessSquareStr,
 		to: ChessSquare | ChessSquareStr,
@@ -182,14 +196,16 @@ export class ChessBoard {
 		const record = this.moveHistory[this.appliedMoveCount - 1];
 		const capturedPiece = ChessMove.capturedPieceOf(record.move);
 		if (capturedPiece) {
-			const removedPiece = this.capturedPieces[ChessMove.colorOf(record.move)].pop();
-			if (removedPiece !== capturedPiece) {
+			const captures = this.capturedPieces[ChessMove.colorOf(record.move)];
+			const lastCapture = captures.at(-1);
+			if (lastCapture !== capturedPiece) {
 				console.error(
 					`Cannot undo ${ChessMove.toString(record.move)}: capture list does not match the move record.`,
-					{ expectedPiece: capturedPiece, actualPiece: removedPiece }
+					{ expectedPiece: capturedPiece, actualPiece: lastCapture }
 				);
 				return false;
 			}
+			captures.pop();
 		}
 		this.appliedMoveCount--;
 		this.reverseTemporaryMove(record, skipGeneration);

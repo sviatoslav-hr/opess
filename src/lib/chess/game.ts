@@ -127,16 +127,19 @@ export class ChessGame {
 		this.turnEndMoveCounts.length = 0;
 	}
 
-	/** Undoes moves back to the previous completed turn, without undoing setup moves. */
+	/**
+	 * Undoes moves back to the previous completed turn, without undoing setup moves.
+	 * Returns false on failure, keeping any moves already undone.
+	 */
 	undo(): boolean {
 		if (!this.canUndo) return false;
 		const targetMoveCount = this.getMoveCountAfterUndo();
 		while (this.board.appliedMoveCount > targetMoveCount) {
-			this.board.undoMove(/*skipGeneration*/ true);
+			if (!this.board.undoMove(/*skipGeneration*/ true)) break;
 			this.openingNode = this.openingNode?.prev ?? null;
 		}
-		this.board.generateLegalMoves();
-		return true;
+		if (!this.board.legalMovesGenerated) this.board.generateLegalMoves();
+		return this.board.appliedMoveCount === targetMoveCount;
 	}
 
 	/** Replays the next completed turn. If any move fails, leaves the game unchanged. */
