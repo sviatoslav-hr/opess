@@ -19,5 +19,5 @@
 </script>
 
 <div class={cn('flex aspect-square items-center justify-center', classInput)}>
-	<img draggable="false" src={pieceSrc} alt={name} class="h-9/10 w-9/10" />
+	<img draggable="false" src={pieceSrc} alt={name} class="pointer-events-none h-9/10 w-9/10" />
 </div>
