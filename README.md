@@ -3,6 +3,11 @@
 An application for learning and practicing chess opening.
 [Start learning](https://sviatoslav-hr.github.io/opess/)
 
+## Board controls
+
+Drag a piece to its destination, or click the piece and then the destination square.
+Board moves are pointer-only. Keyboard move entry is not supported.
+
 ## Developing
 
 Install dependencies

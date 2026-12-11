@@ -47,10 +47,19 @@
 	let whiteRotation = $derived(rotation === 'white');
 	let dragSourceSquare: ChessSquare | null = $state(null);
 	let dragTargetSquare: ChessSquare | null = $state(null);
+	let pressedSourceSquare: ChessSquare | null = $state(null);
+
+	$effect.pre(() => {
+		// Undo, redo, and position loads publish a fresh board snapshot.
+		void board;
+		pressedSourceSquare = null;
+	});
+
 	let allowedMoves: ChessSquare[] | null = $derived.by(() => {
-		if (!dragSourceSquare) return null;
+		const fromSquare = dragSourceSquare ?? pressedSourceSquare;
+		if (fromSquare == null) return null;
 		const legalMoves = board.legalMovesThisTurn.filter(
-			(m) => ChessMove.fromSquareOf(m) === dragSourceSquare
+			(m) => ChessMove.fromSquareOf(m) === fromSquare
 		);
 		return legalMoves.map((m) => ChessMove.toSquareOf(m));
 	});
@@ -112,10 +121,52 @@
 			event.dataTransfer.dropEffect = 'move';
 		}
 	}
+	function handleSquareClicked(event: MouseEvent, position: ChessSquare) {
+		event.preventDefault();
+		event.stopPropagation();
+		if (autoMove) return;
+		if (pressedSourceSquare == null) {
+			const sourcePiece = board.getPiece(position);
+			if (sourcePiece == null) return;
+			if (PieceId.colorOf(sourcePiece) !== board.turnColor) return;
+			pressedSourceSquare = position;
+			return;
+		}
+
+		// This allows unselecting the piece.
+		if (pressedSourceSquare == position) {
+			pressedSourceSquare = null;
+			return;
+		}
+
+		// Allow quickly toggling between different piece moves.
+		const targetPiece = board.getPiece(position);
+		if (targetPiece != null && PieceId.colorOf(targetPiece) === board.turnColor) {
+			pressedSourceSquare = position;
+			return;
+		}
+
+		const move = board.findMove(pressedSourceSquare, position);
+		if (move == null) {
+			// TODO: Report error to the user.
+			const fromStr = ChessSquare.toString(pressedSourceSquare);
+			const toStr = ChessSquare.toString(position);
+			console.error(`Invalid move: ${fromStr} -> ${toStr}`);
+		} else {
+			onMove(move);
+		}
+		clearActionedSquares();
+	}
+	function clearActionedSquares() {
+		console.log('clearActionedSquares');
+		dragSourceSquare = null;
+		dragTargetSquare = null;
+		pressedSourceSquare = null;
+	}
 	function handleDragDroppedOnTarget(event: DragEvent, targetSquare: ChessSquare) {
 		event.preventDefault();
 		if (dragSourceSquare === targetSquare) return;
-		if (!dragSourceSquare) {
+		if (dragSourceSquare == null) {
 			console.warn('no drag source for position', targetSquare);
 			return;
 		}
@@ -128,8 +179,7 @@
 		} else {
 			onMove(move);
 		}
-		dragSourceSquare = null;
-		dragTargetSquare = null;
+		clearActionedSquares();
 	}
 	function handlePointerMove(event: PointerEvent) {
 		mousePosition = { x: event.clientX, y: event.clientY };
@@ -138,6 +188,9 @@
 
 <svelte:window on:pointermove={handlePointerMove} />
 
+<!-- Board move entry and selection dismissal are intentionally pointer-only. -->
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	style="--board-size: max(0px, min(calc(100cqw - var(--rank-label-width, 0px)), calc(100cqh - 2 * var(--piece-line-height, 0px) - var(--file-label-height, 0px))))"
 	class={cn(
@@ -150,6 +203,7 @@
 		},
 		classInput
 	)}
+	onclick={() => clearActionedSquares()}
 >
 	<div
 		class={cn(
@@ -170,7 +224,13 @@
 					{@const isDraggedOver =
 						dragTargetSquare === position && dragSourceSquare !== dragTargetSquare}
 					{@const isDraggedFrom = dragSourceSquare === position}
-					{@const isValidMoveDest = dragSourceSquare && allowedMoves?.includes(position)}
+					{@const pressHappened = pressedSourceSquare !== null}
+					{@const isPressed = pressedSourceSquare === position}
+					{@const isValidMoveDest =
+						(dragSourceSquare != null || pressedSourceSquare != null) &&
+						allowedMoves?.includes(position)}
+					{@const isPressTarget =
+						pressedSourceSquare != null && dragSourceSquare == null && isValidMoveDest}
 					{@const isLastMoveSquare =
 						lastMove?.fromSquare === position || lastMove?.toSquare === position || false}
 					{@const isAutoMoveSource =
@@ -186,33 +246,38 @@
 						: isEven(fileIndex + 1)}
 
 					<div
-						class={cn('relative flex h-full w-1/8 items-center justify-center border-teal-500', {
-							'bg-teal-500': isWhiteSquare,
-							'border-t-(length:--spacing-border)': rank === (whiteRotation ? '8' : '1'),
-							'border-b-(length:--spacing-border)': rank === (whiteRotation ? '1' : '8'),
-							'border-r-(length:--spacing-border)': fileChar === (whiteRotation ? 'h' : 'a'),
-							'border-l-(length:--spacing-border)': fileChar === (whiteRotation ? 'a' : 'h'),
-						})}
+						class={cn(
+							'group/square relative flex h-full w-1/8 items-center justify-center border-teal-500',
+							{
+								'bg-teal-500': isWhiteSquare,
+								'border-t-(length:--spacing-border)': rank === (whiteRotation ? '8' : '1'),
+								'border-b-(length:--spacing-border)': rank === (whiteRotation ? '1' : '8'),
+								'border-r-(length:--spacing-border)': fileChar === (whiteRotation ? 'h' : 'a'),
+								'border-l-(length:--spacing-border)': fileChar === (whiteRotation ? 'a' : 'h'),
+								'hover:cursor-pointer': isPressTarget,
+							}
+						)}
 						data-position={position}
 						role="gridcell"
 						tabindex="0"
 						ondragover={(e) => handleTargetDraggedOver(e, position)}
 						ondrop={(e) => handleDragDroppedOnTarget(e, position)}
 						ondragenter={(e) => e.preventDefault()}
+						onclick={(e) => handleSquareClicked(e, position)}
 					>
-						{#if (isLastMoveSquare && !autoMove) || isDraggedOver || isDraggedFrom || isValidMoveDest}
-							<div
-								class={cn(
-									'pointer-events-none absolute top-1 left-1 h-[calc(100%-8px)] w-[calc(100%-8px)] border-4',
-									{
-										'border-sky-600/50': (isLastMoveSquare && !autoMove) || isDraggedFrom,
-										'border-orange-600/50': isDraggedOver && !isValidMoveDest,
-										'border-green-600/95': isDraggedOver && isValidMoveDest,
-										'border-green-600/50': !isDraggedOver && isValidMoveDest,
-									}
-								)}
-							></div>
-						{/if}
+						<div
+							class={cn(
+								'pointer-events-none absolute top-1/2 left-1/2 h-[calc(100%-8px)] w-[calc(100%-8px)] -translate-1/2 border-[0.5cqw] border-transparent transition-colors',
+								{
+									'border-sky-600/50':
+										(isLastMoveSquare && !autoMove && !pressHappened) || isDraggedFrom || isPressed,
+									'border-orange-600/50': isDraggedOver && !isValidMoveDest,
+									'border-green-600/95': isDraggedOver && isValidMoveDest,
+									'border-green-600/50 group-hover/square:border-green-600/95':
+										!isDraggedOver && isValidMoveDest,
+								}
+							)}
+						></div>
 						{#if coordinates === 'inside' && ((whiteRotation && fileChar === 'a') || (!whiteRotation && fileChar === 'h'))}
 							<div
 								class={cn('absolute top-0 left-1 z-10 text-[2.5cqh] font-semibold', {
@@ -234,8 +299,9 @@
 							</div>
 						{/if}
 						{#if piece}
+							<!-- svelte-ignore a11y_click_events_have_key_events -->
 							<div
-								class={cn('h-full w-full ', {
+								class={cn('h-full w-full cursor-pointer', {
 									'relative z-10': !isAutoMoveSource,
 									'opacity-0': isDraggedFrom,
 									'relative z-50 transition-transform duration-150 ease-linear': isAutoMoveSource,
@@ -246,8 +312,9 @@
 								draggable={board.turnColor === pieceColor}
 								ondragstart={(e) => handleDragStart(e, position)}
 								ondragend={handleDragEnd}
+								onclick={(e) => handleSquareClicked(e, position)}
 							>
-								<Piece id={piece} class="h-full w-full cursor-pointer" />
+								<Piece id={piece} class="h-full w-full" />
 							</div>
 						{/if}
 						{#if showDebugCoords}
