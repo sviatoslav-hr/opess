@@ -1,11 +1,4 @@
-import {
-	CastlingRights,
-	CastlingType,
-	ChessError,
-	FileChar,
-	PieceColor,
-	RankChar,
-} from '$lib/chess/basic';
+import { CastlingType, ChessError, FileChar, PieceColor, RankChar } from '$lib/chess/basic';
 import {
 	ChessMove,
 	ChessSquare,
@@ -215,6 +208,7 @@ function getLegalMovesByAlgebraic(
 	const moves = board.findMovesByPiece(piece).filter((move) => {
 		const moveToSquare = ChessMove.toSquareOf(move);
 		if (moveToSquare !== toSquare) return false;
+		if (ChessMove.castlingTypeOf(move) !== null) return false;
 		const moveFromSquare = ChessMove.fromSquareOf(move);
 		if (desiredFile != null && ChessSquare.fileOf(moveFromSquare) !== desiredFile) return false;
 		if (desiredRank != null && ChessSquare.rankOf(moveFromSquare) !== desiredRank) return false;
@@ -319,47 +313,25 @@ function tryParseAlgebraicCastlingMove(
 	algebraic: string,
 	board: ChessBoard
 ): Either<ChessMove, AlgebraicMoveError> | null {
-	const isWhite = board.turnColor === PieceColor.WHITE;
-	let from: ChessSquare | null = null;
-	let to: ChessSquare | null = null;
+	if (algebraic[0] !== 'O') return null;
+	const notation = getAlgebraicCheckSuffix(algebraic.at(-1)) ? algebraic.slice(0, -1) : algebraic;
+	let side: CastlingType;
+	switch (notation) {
+		case KING_SIDE_CASTLING_STR:
+			side = CastlingType.KINGSIDE;
+			break;
+		case QUEEN_SIDE_CASTLING_STR:
+			side = CastlingType.QUEENSIDE;
+			break;
+		default:
+			return [, { type: 'invalidAlgebraicNotation', algebraic }];
+	}
 
-	if (algebraic === KING_SIDE_CASTLING_STR) {
-		from = ChessSquare.parse(isWhite ? 'e1' : 'e8');
-		to = ChessSquare.parse(isWhite ? 'g1' : 'g8');
-	} else if (
-		algebraic.length === KING_SIDE_CASTLING_STR.length + 1 &&
-		algebraic.slice(0, KING_SIDE_CASTLING_STR.length) === KING_SIDE_CASTLING_STR
-	) {
-		if (
-			algebraic[KING_SIDE_CASTLING_STR.length] !== ALGEBRAIC_CHECK_CHAR &&
-			algebraic[KING_SIDE_CASTLING_STR.length] !== ALGEBRAIC_CHECKMATE_CHAR
-		) {
-			return [, { type: 'invalidAlgebraicNotation', algebraic }];
-		}
-		from = ChessSquare.from(isWhite ? 'e1' : 'e8');
-		to = ChessSquare.from(isWhite ? 'g1' : 'g8');
-	} else if (algebraic === QUEEN_SIDE_CASTLING_STR) {
-		from = ChessSquare.from(isWhite ? 'e1' : 'e8');
-		to = ChessSquare.from(isWhite ? 'c1' : 'c8');
-	} else if (
-		algebraic.length === QUEEN_SIDE_CASTLING_STR.length + 1 &&
-		algebraic.slice(0, QUEEN_SIDE_CASTLING_STR.length) === QUEEN_SIDE_CASTLING_STR
-	) {
-		if (
-			algebraic[QUEEN_SIDE_CASTLING_STR.length] !== ALGEBRAIC_CHECK_CHAR &&
-			algebraic[QUEEN_SIDE_CASTLING_STR.length] !== ALGEBRAIC_CHECKMATE_CHAR
-		) {
-			return [, { type: 'invalidAlgebraicNotation', algebraic }];
-		}
-		from = ChessSquare.from(isWhite ? 'e1' : 'e8');
-		to = ChessSquare.from(isWhite ? 'c1' : 'c8');
-	}
-	if (from != null && to != null) {
-		const move = board.findMove(from, to);
-		if (move == null) return [, { type: 'invalidAlgebraicNotation', algebraic }];
-		return ensureAlgebraicCheckMatchesMove(board, move, algebraic);
-	}
-	return null;
+	const move = board.legalMovesThisTurn.find(
+		(candidate) => ChessMove.castlingTypeOf(candidate) === side
+	);
+	if (move == null) return [, { type: 'invalidAlgebraicNotation', algebraic }];
+	return ensureAlgebraicCheckMatchesMove(board, move, algebraic);
 }
 
 function getAlgebraicCheckSuffix(char: string | undefined): '+' | '#' | null {

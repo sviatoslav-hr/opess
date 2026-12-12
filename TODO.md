@@ -35,11 +35,8 @@
 
 - [ ] Require a friendly rook on its home square when applying castling. _small_
       With `skipValidation`, the current code can move a friendly knight from that square as if it were the rook.
-- [ ] Reject `O-O` and `O-O-O` in algebraic notation and PGN unless the matched move is actually castling. _small_
-      Right now `O-O` can be read as an ordinary rook move.
 - [ ] Add move-legality regression tests: _small_
   - [ ] Applying castling fails if the rook's home square is empty or holds the wrong piece, even with `skipValidation`. _small_
   - [ ] Queenside castling is blocked when `b1` or `b8` is the only occupied square between the king and rook. _small_
   - [ ] En passant is rejected if it exposes the moving side's king to check. _small_
-  - [ ] Algebraic notation and PGN reject `O-O` and `O-O-O` when the matching move is an ordinary rook move. _small_
 - [ ] FEN - implement features from `it.todo(...)` in tests (validation) _medium_

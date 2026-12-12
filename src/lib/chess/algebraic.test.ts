@@ -96,6 +96,23 @@ describe('algebraic notation', () => {
 		expect(ChessMove.castlingTypeOf(castleMove)).toBe(CastlingType.KINGSIDE);
 	});
 
+	it.each([
+		['O-O', 'Rg1', 'k7/8/8/8/8/8/8/1K2R3 w - - 0 1'],
+		['O-O-O', 'Rc8', '1k2r3/8/8/8/8/8/8/K7 b - - 0 1'],
+		['O-O+', 'Rg1+', '6k1/8/8/8/8/8/8/1K2R3 w - - 0 1'],
+		['Kg1', 'O-O', '4k3/8/8/8/8/8/8/4K2R w K - 0 1'],
+		['Kc8', 'O-O-O', 'r3k3/8/8/8/8/8/8/4K3 b q - 0 1'],
+	])('rejects %s when the legal move is %s', (invalid, valid, fen) => {
+		const board = parseFenOrThrow(fen);
+		const [move] = calculateMoveFromAlgebraic(board, valid);
+		assert(move != null);
+		expect(moveToAlgebraic(board, move)).toBe(valid);
+
+		const [invalidMove, error] = calculateMoveFromAlgebraic(board, invalid);
+		expect(invalidMove).toBeUndefined();
+		expect(error?.type).toBe('invalidAlgebraicNotation');
+	});
+
 	it('parses pawn capture', () => {
 		const board = parseFenOrThrow('4k3/8/3p4/4P3/8/8/8/4K3 w - - 0 1');
 

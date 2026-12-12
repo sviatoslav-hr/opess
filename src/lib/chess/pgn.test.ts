@@ -35,6 +35,15 @@ describe('chess/PGN', () => {
 		});
 	});
 
+	it.each(['O-O', 'O-O-O'])('rejects %s when only a rook can make that move', (algebraic) => {
+		const pgn = `[FEN "k7/8/8/8/8/8/8/1K2R3 w - - 0 1"]\n\n1. ${algebraic}`;
+		const [, error] = PGN.parse(pgn);
+		expect(error).toMatchObject({
+			type: 'invalidPGNMove',
+			moveError: { type: 'invalidAlgebraicNotation', algebraic },
+		});
+	});
+
 	it('parses moves without line breaks', () => {
 		expect(parsePGNToLongAlgebraicMoves('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6')).toEqual([
 			'e4',
