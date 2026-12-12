@@ -102,20 +102,17 @@ function tryParseAlgebraicMoveByChar(
 	if (algebraic[0] !== pieceChar) {
 		return null;
 	}
+	// Count back two characters after ignoring any + or #. In Nb1xc3+, this finds c3, not b1.
+	const checkSuffix = getAlgebraicCheckSuffix(algebraic.at(-1));
+	const toSquareStartIndex = algebraic.length - (checkSuffix ? 3 : 2);
 	let offset = 1;
 	let fromFile: number | null = null;
 	let fromRank: number | null = null;
-	if (
-		FileChar.is(algebraic[offset]) &&
-		(FileChar.is(algebraic[offset + 1]) || FileChar.is(algebraic[offset + 2]))
-	) {
+	if (offset < toSquareStartIndex && FileChar.is(algebraic[offset])) {
 		fromFile = FileChar.indexOf(algebraic[offset] as FileChar);
 		offset += 1;
 	}
-	if (
-		RankChar.is(algebraic[offset]) &&
-		(FileChar.is(algebraic[offset + 1]) || FileChar.is(algebraic[offset + 2]))
-	) {
+	if (offset < toSquareStartIndex && RankChar.is(algebraic[offset])) {
 		fromRank = RankChar.indexOf(algebraic[offset] as RankChar);
 		offset += 1;
 	}
@@ -124,29 +121,18 @@ function tryParseAlgebraicMoveByChar(
 		const context = 'king move should not have file/rank disambiguation';
 		return [, { type: 'invalidAlgebraicNotation', algebraic, context }];
 	}
-	let isCapture = false;
-	if (algebraic[offset] === ALGEBRAIC_CAPTURE_CHAR) {
-		isCapture = true;
-		offset += 1;
+	const isCapture = algebraic[offset] === ALGEBRAIC_CAPTURE_CHAR;
+	if (isCapture) offset += 1;
+	if (offset !== toSquareStartIndex) {
+		return [, { type: 'invalidAlgebraicNotation', algebraic, context: 'unexpected length' }];
 	}
-	const toFileChar = algebraic[offset++];
-	const toRankChar = algebraic[offset++];
+	const toFileChar = algebraic[toSquareStartIndex];
+	const toRankChar = algebraic[toSquareStartIndex + 1];
 	if (!FileChar.is(toFileChar) || !RankChar.is(toRankChar)) {
 		const context = 'to square is not a valid file/rank';
 		return [, { type: 'invalidAlgebraicNotation', algebraic, context }];
 	}
-	const checkSuffix = getAlgebraicCheckSuffix(algebraic[offset]);
-	if (checkSuffix != null) offset += 1;
-
-	const expectedLength = offset;
-	if (algebraic.length !== expectedLength) {
-		return [, { type: 'invalidAlgebraicNotation', algebraic, context: 'unexpected length' }];
-	}
-	const toSquare = ChessSquare.parse(toFileChar + toRankChar);
-	if (toSquare == null) {
-		const context = 'to square is not a valid file/rank';
-		return [, { type: 'invalidAlgebraicNotation', algebraic, context }];
-	}
+	const toSquare = ChessSquare.from(`${toFileChar}${toRankChar}`);
 	const legalMoves = getLegalMovesByAlgebraic(
 		toSquare,
 		board,
