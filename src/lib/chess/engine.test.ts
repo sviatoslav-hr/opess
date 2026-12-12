@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 
 import {
 	CastlingRights,
@@ -894,6 +894,26 @@ describe('chess/engine', () => {
 			expect(board.getPiece('e1')).toBe(null);
 			expect(board.getPiece('h1')).toBe(null);
 		});
+
+		it.each([
+			['empty square', '4k3/8/8/8/8/8/8/4K2R w K - 0 1', 'e1', 'g1', 'h1', null],
+			['friendly knight', '4k3/8/8/8/8/8/8/4K2R w K - 0 1', 'e1', 'g1', 'h1', PieceId.WHITE_KNIGHT],
+			['enemy rook', 'r3k3/8/8/8/8/8/8/4K3 b q - 0 1', 'e8', 'c8', 'a8', PieceId.WHITE_ROOK],
+		] as const)(
+			'rejects castling even with validation skipped when the rook is replaced: %s',
+			(_, fen, from, to, rookSquare, replacement) => {
+				const board = parseFenOrThrow(fen);
+				board.generateLegalMoves();
+				const castle = board.findMove(from, to);
+				assert(castle != null);
+				board.placePiece(rookSquare, replacement);
+				const before = boardStateOf(board);
+
+				expect(board.applyMove(castle, /*skipValidation*/ true)).toBe(false);
+				expect(boardStateOf(board)).toEqual(before);
+				expect(board.moveHistory).toEqual([]);
+			}
+		);
 
 		it('removes white castling rights automatically when white king moves', () => {
 			const board = createBoardWithPieces([['e1', PieceId.WHITE_KING]], PieceColor.WHITE);

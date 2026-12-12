@@ -353,13 +353,8 @@ export class ChessBoard {
 			if (castlingType !== null) {
 				const rookFromSquare = CastlingRights.rookOriginalByKingTargetSquare(moveToSquare);
 				const rookToSquare = CastlingRights.rookTargetByKingTargetSquare(moveToSquare);
-				const rookPiece = this.getPiece(rookFromSquare);
-				if (rookPiece == null || !PieceId.colorEquals(movePiece, rookPiece)) {
-					console.error(
-						`Castling move: rook piece (${rookPiece}) does not match move piece (${movePiece})`
-					);
-					return null;
-				}
+				const rookPiece = PieceId.isWhite(movePiece) ? PieceId.WHITE_ROOK : PieceId.BLACK_ROOK;
+				if (this.getPiece(rookFromSquare) !== rookPiece) return null;
 				this.placePiece(rookToSquare, rookPiece);
 				this.placePiece(rookFromSquare, null);
 			}

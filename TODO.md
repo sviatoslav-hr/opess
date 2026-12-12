@@ -3,6 +3,7 @@
 ## Board
 
 - [ ] Add clear button for openings selector _small_
+- [ ] Let players choose a queen, rook, bishop, or knight on pawn promotion, including captures, for both click and drag moves. _small_
 - [ ] Autoscroll history to the bottom after a new move (when there is a scroll) _small_
 - [ ] Stylize history scrollbar _small_
 - [ ] Improve colors for the board _medium_ **UI**
@@ -33,10 +34,7 @@
 
 ## Engine
 
-- [ ] Require a friendly rook on its home square when applying castling. _small_
-      With `skipValidation`, the current code can move a friendly knight from that square as if it were the rook.
 - [ ] Add move-legality regression tests: _small_
-  - [ ] Applying castling fails if the rook's home square is empty or holds the wrong piece, even with `skipValidation`. _small_
   - [ ] Queenside castling is blocked when `b1` or `b8` is the only occupied square between the king and rook. _small_
   - [ ] En passant is rejected if it exposes the moving side's king to check. _small_
 - [ ] FEN - implement features from `it.todo(...)` in tests (validation) _medium_
