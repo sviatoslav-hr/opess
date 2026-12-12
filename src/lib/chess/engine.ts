@@ -291,31 +291,37 @@ export class ChessBoard {
 		}
 		let capturedPiece = this.getPiece(moveToSquare);
 
-		if (isPromotingPawn(movePiece, moveToSquare)) {
+		if (isEnPassantCapture) {
+			if (
+				moveToSquare !== this.enPassantTarget ||
+				!PieceId.isPawn(movePiece) ||
+				PieceId.colorOf(movePiece) !== this.turnColor
+			) {
+				return null;
+			}
+			const doublePawnMove = EnPassant.fromTarget(moveToSquare, this.turnColor);
+			// In 0x88, horizontally adjacent squares always differ by one.
+			if (!doublePawnMove || Math.abs(moveFromSquare - doublePawnMove.pawnSquare) !== 1) {
+				return null;
+			}
+			if (
+				!EnPassant.matchesPosition(doublePawnMove, {
+					atOrigin: this.getPiece(doublePawnMove.pawnOrigin),
+					atTarget: capturedPiece,
+					atPawnSquare: this.getPiece(doublePawnMove.pawnSquare),
+				})
+			) {
+				return null;
+			}
+			capturedPiece = doublePawnMove.expectedPawn;
+			this.placePiece(doublePawnMove.pawnSquare, null);
+			this.placePiece(moveToSquare, movePiece);
+		} else if (isPromotingPawn(movePiece, moveToSquare)) {
 			promotion ??= PromotionPiece.QUEEN;
 			this.placePiece(
 				moveToSquare,
 				PromotionPiece.toPieceId(promotion, PieceId.colorOf(movePiece))
 			);
-		} else if (isEnPassantCapture) {
-			if (this.enPassantTarget != null) {
-				const capturedPawnSquare = ChessSquare.from(
-					ChessSquare.fileOf(this.enPassantTarget),
-					ChessSquare.rankOf(this.enPassantTarget) + (PieceId.isWhite(movePiece) ? -1 : 1)
-				);
-				capturedPiece = this.getPiece(capturedPawnSquare);
-				const targetPiece = PieceId.isWhite(movePiece) ? PieceId.BLACK_PAWN : PieceId.WHITE_PAWN;
-				if (capturedPiece === targetPiece) {
-					this.placePiece(capturedPawnSquare, null);
-				} else {
-					console.error('No pawn to be captured as en passant target');
-					return null;
-				}
-			} else {
-				console.error(`En passant target is null, but move is marked as en passant capture`);
-				return null;
-			}
-			this.placePiece(moveToSquare, movePiece);
 		} else {
 			const castlingType = getMoveCastlingType(movePiece, moveFromSquare, moveToSquare);
 			if (castlingType !== null) {
@@ -463,6 +469,7 @@ export class ChessBoard {
 		pawn: typeof PieceId.WHITE_PAWN | typeof PieceId.BLACK_PAWN,
 		moves: ChessMove[]
 	): void {
+		if (ChessSquare.isPromotion(fromSquare)) return;
 		const fromRank = ChessSquare.rankOf(fromSquare);
 		const fromFile = ChessSquare.fileOf(fromSquare);
 
@@ -520,17 +527,10 @@ export class ChessBoard {
 					});
 					moves.push(move);
 				}
-			}
-		}
-
-		if (this.enPassantTarget != null) {
-			const enPassantFromRank = PieceId.isWhite(pawn) ? 4 : 3;
-			const enPassantToFile = ChessSquare.fileOf(this.enPassantTarget);
-			// NOTE: Can only capture en passant if the pawn is on the correct rank and adjacent file
-			if (fromRank === enPassantFromRank && Math.abs(fromFile - enPassantToFile) === 1) {
+			} else if (targetPiece == null && captureSquare === this.enPassantTarget) {
 				const move = ChessMove.pack({
 					fromSquare: fromSquare,
-					toSquare: this.enPassantTarget,
+					toSquare: captureSquare,
 					movedPiece: pawn,
 					capturedPiece: PieceId.isWhite(pawn) ? PieceId.BLACK_PAWN : PieceId.WHITE_PAWN,
 					promotion: null, // Cannot promote on an en passant capture
@@ -780,6 +780,41 @@ export function getMoveCastlingType(
 	if (toSquare === kingSideSquare) return CastlingType.KINGSIDE;
 	return null;
 }
+
+type Occupant = PieceId | null;
+
+export interface EnPassant {
+	readonly pawnOrigin: ChessSquare;
+	readonly pawnSquare: ChessSquare;
+	readonly expectedPawn: PieceId;
+}
+
+export const EnPassant = {
+	/** Reconstruct the opponent's two-square pawn move from the en passant target. */
+	fromTarget(target: ChessSquare, turn: PieceColor): EnPassant | null {
+		const whiteToMove = turn === PieceColor.WHITE;
+		if (ChessSquare.rankOf(target) !== (whiteToMove ? 5 : 2)) return null;
+
+		const file = ChessSquare.fileOf(target);
+		return {
+			pawnOrigin: ChessSquare.from(file, whiteToMove ? 6 : 1),
+			pawnSquare: ChessSquare.from(file, whiteToMove ? 4 : 3),
+			expectedPawn: whiteToMove ? PieceId.BLACK_PAWN : PieceId.WHITE_PAWN,
+		};
+	},
+
+	/** A two-square pawn move sets a target even when no opposing pawn can capture. */
+	matchesPosition(
+		doublePawnMove: EnPassant,
+		pieces: { atOrigin: Occupant; atTarget: Occupant; atPawnSquare: Occupant }
+	): boolean {
+		return (
+			pieces.atOrigin == null &&
+			pieces.atTarget == null &&
+			pieces.atPawnSquare === doublePawnMove.expectedPawn
+		);
+	},
+};
 
 export type ChessMoveInfo = {
 	fromSquare: ChessSquare;

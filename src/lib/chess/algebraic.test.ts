@@ -6,13 +6,9 @@ import {
 	moveToLongAlgebraic,
 } from '$lib/chess/algebraic';
 import { CastlingRights, CastlingType } from '$lib/chess/basic';
-import { ChessBoard, ChessMove, ChessSquare } from '$lib/chess/engine';
-import { boardToFen, loadFen, type FENError } from '$lib/chess/fen';
+import { ChessMove, ChessSquare } from '$lib/chess/engine';
+import { boardToFen, parseFenOrThrow } from '$lib/chess/fen';
 import { PieceId, PromotionPiece } from '$lib/chess/piece';
-
-function loadFenError(board: ChessBoard, fen: string): FENError | null | undefined {
-	return loadFen(board, fen)[1];
-}
 
 describe('algebraic notation', () => {
 	it.each([
@@ -21,8 +17,7 @@ describe('algebraic notation', () => {
 		['Nxc3', '4k3/8/8/8/8/2b5/8/1N2K3 w - - 4 7'],
 		['Nbd2', '4k3/8/8/8/8/5N2/8/1N2K3 w - - 0 1'],
 	])('keeps the redo continuation intact while formatting and parsing %s', (algebraic, fen) => {
-		const board = new ChessBoard();
-		expect(loadFenError(board, fen)).toBeUndefined();
+		const board = parseFenOrThrow(fen);
 		const [move, error] = calculateMoveFromAlgebraic(board, algebraic);
 		expect(error).toBeUndefined();
 		assert(move != null);
@@ -44,9 +39,8 @@ describe('algebraic notation', () => {
 	});
 
 	it('preserves redo after rejecting an incorrect check suffix', () => {
-		const board = new ChessBoard();
 		const fen = '4k3/8/8/8/8/8/8/R3K3 w - - 4 7';
-		expect(loadFenError(board, fen)).toBeUndefined();
+		const board = parseFenOrThrow(fen);
 		const [move] = calculateMoveFromAlgebraic(board, 'Ra8+');
 		assert(move != null);
 		board.applyMove(move);
@@ -62,9 +56,7 @@ describe('algebraic notation', () => {
 	});
 
 	it('parses pawn move', () => {
-		const board = new ChessBoard();
-		const fenError = loadFenError(board, '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1');
-		expect(fenError).toBeNullable();
+		const board = parseFenOrThrow('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1');
 
 		const [pawnMove, pawnMoveError] = calculateMoveFromAlgebraic(board, 'e4');
 		expect(pawnMoveError).toBeNullable(); // This makes the error readable
@@ -81,9 +73,7 @@ describe('algebraic notation', () => {
 	] as const;
 
 	it.each(pieceCases)('parses %s from "%s" as %s%s', (algebraic, fen, from, to) => {
-		const board = new ChessBoard();
-		const fenError = loadFenError(board, fen);
-		expect(fenError).toBeNullable();
+		const board = parseFenOrThrow(fen);
 		const [move, moveError] = calculateMoveFromAlgebraic(board, algebraic);
 		expect(moveError).toBeNullable();
 		assert(moveError == null);
@@ -93,9 +83,7 @@ describe('algebraic notation', () => {
 	});
 
 	it('parses castling moves', () => {
-		const board = new ChessBoard();
-		const fenError = loadFenError(board, '4k2r/8/8/8/8/8/8/4K2R w Kk - 0 1');
-		expect(fenError).toBeNullable();
+		const board = parseFenOrThrow('4k2r/8/8/8/8/8/8/4K2R w Kk - 0 1');
 		expect(board.castlingRights).toBe(
 			CastlingRights.BLACK_KINGSIDE | CastlingRights.WHITE_KINGSIDE
 		);
@@ -109,9 +97,7 @@ describe('algebraic notation', () => {
 	});
 
 	it('parses pawn capture', () => {
-		const board = new ChessBoard();
-		const fenError = loadFenError(board, '4k3/8/3p4/4P3/8/8/8/4K3 w - - 0 1');
-		expect(fenError).toBeNullable();
+		const board = parseFenOrThrow('4k3/8/3p4/4P3/8/8/8/4K3 w - - 0 1');
 
 		const [captureMove, captureError] = calculateMoveFromAlgebraic(board, 'exd6');
 		expect(captureError).toBeNullable();
@@ -121,9 +107,7 @@ describe('algebraic notation', () => {
 	});
 
 	it('parses pawn promotion', () => {
-		const board = new ChessBoard();
-		const fenError = loadFenError(board, '4k3/P7/8/8/8/8/8/4K3 w - - 0 1');
-		expect(fenError).toBeNullable();
+		const board = parseFenOrThrow('4k3/P7/8/8/8/8/8/4K3 w - - 0 1');
 		const [promotionMove, promotionError] = calculateMoveFromAlgebraic(board, 'a8=N');
 		expect(promotionError).toBeNullable();
 		assert(promotionMove != null);
@@ -131,9 +115,7 @@ describe('algebraic notation', () => {
 	});
 
 	it('parses black pawn promotion', () => {
-		const board = new ChessBoard();
-		const fenError = loadFenError(board, '4k3/8/8/8/8/8/p7/4K3 b - - 0 1');
-		expect(fenError).toBeNullable();
+		const board = parseFenOrThrow('4k3/8/8/8/8/8/p7/4K3 b - - 0 1');
 		const [blackPromotionMove, blackPromotionError] = calculateMoveFromAlgebraic(board, 'a1=Q');
 		expect(blackPromotionError).toBeNullable();
 		assert(blackPromotionMove != null);
@@ -141,9 +123,7 @@ describe('algebraic notation', () => {
 	});
 
 	it('rejects ambiguous or malformed notation', () => {
-		const board = new ChessBoard();
-		let fenError = loadFenError(board, '4k3/8/8/8/8/5N2/8/1N2K3 w - - 0 1');
-		expect(fenError).toBeNullable();
+		let board = parseFenOrThrow('4k3/8/8/8/8/5N2/8/1N2K3 w - - 0 1');
 		const [, ambiguousError] = calculateMoveFromAlgebraic(board, 'Nd2');
 		expect(ambiguousError).toEqual({
 			type: 'ambiguousAlgebraicNotation',
@@ -151,8 +131,7 @@ describe('algebraic notation', () => {
 			piece: PieceId.WHITE_KNIGHT,
 		});
 
-		fenError = loadFenError(board, '4k3/8/8/8/8/8/8/3QK3 w - - 0 1');
-		expect(fenError).toBeNullable();
+		board = parseFenOrThrow('4k3/8/8/8/8/8/8/3QK3 w - - 0 1');
 		const [, malformedError] = calculateMoveFromAlgebraic(board, 'Qa9');
 		expect(malformedError).toEqual({
 			type: 'invalidAlgebraicNotation',
@@ -162,9 +141,7 @@ describe('algebraic notation', () => {
 	});
 
 	it('parses disambiguated piece moves', () => {
-		const board = new ChessBoard();
-		const fenError = loadFenError(board, '4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1');
-		expect(fenError).toBeNullable();
+		const board = parseFenOrThrow('4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1');
 		const [move, moveError] = calculateMoveFromAlgebraic(board, 'Nbd2');
 		assert(moveError == null);
 		expect(ChessSquare.toString(ChessMove.fromSquareOf(move))).toBe('b1');
@@ -172,37 +149,31 @@ describe('algebraic notation', () => {
 	});
 
 	it('formats captures, castling, and disambiguation when calculating moves', () => {
-		const board = new ChessBoard();
-		let fenError = loadFenError(board, '4k3/8/3p4/4P3/8/8/8/4K3 w - - 0 1');
-		expect(fenError).toBeNullable();
+		let board = parseFenOrThrow('4k3/8/3p4/4P3/8/8/8/4K3 w - - 0 1');
 		board.generateLegalMoves();
 		const captureMove = board.findMove('e5', 'd6');
 		assert(captureMove != null);
 		expect(moveToAlgebraic(board, ChessMove.unpack(captureMove))).toBe('exd6');
 
-		fenError = loadFenError(board, '4k2r/8/8/8/8/8/8/4K2R w Kk - 0 1');
-		expect(fenError).toBeNullable();
+		board = parseFenOrThrow('4k2r/8/8/8/8/8/8/4K2R w Kk - 0 1');
 		board.generateLegalMoves();
 		const castleMove = board.findMove('e1', 'g1');
 		assert(castleMove != null);
 		expect(moveToAlgebraic(board, ChessMove.unpack(castleMove))).toBe('O-O');
 
-		fenError = loadFenError(board, '4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1');
-		expect(fenError).toBeNullable();
+		board = parseFenOrThrow('4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1');
 		board.generateLegalMoves();
 		const knightMove = board.findMove('b1', 'd2');
 		assert(knightMove != null);
 		expect(moveToAlgebraic(board, ChessMove.unpack(knightMove))).toBe('Nbd2');
 
-		fenError = loadFenError(board, '4k3/8/8/8/8/R7/8/R3K3 w - - 0 1');
-		expect(fenError).toBeNullable();
+		board = parseFenOrThrow('4k3/8/8/8/8/R7/8/R3K3 w - - 0 1');
 		board.generateLegalMoves();
 		const rookMove = board.findMove('a1', 'a2');
 		assert(rookMove != null);
 		expect(moveToAlgebraic(board, ChessMove.unpack(rookMove))).toBe('R1a2');
 
-		fenError = loadFenError(board, '4k3/8/8/1N6/8/8/8/1N1NK3 w - - 0 1');
-		expect(fenError).toBeNullable();
+		board = parseFenOrThrow('4k3/8/8/1N6/8/8/8/1N1NK3 w - - 0 1');
 		board.generateLegalMoves();
 		const tripleKnightMove = board.findMove('b1', 'c3');
 		assert(tripleKnightMove != null);
@@ -210,8 +181,7 @@ describe('algebraic notation', () => {
 	});
 
 	it('formats an ordinary move while castling rights remain', () => {
-		const board = new ChessBoard();
-		expect(loadFenError(board, 'r3k2r/8/8/8/8/8/4P3/R3K2R w KQkq - 0 1')).toBeNullable();
+		const board = parseFenOrThrow('r3k2r/8/8/8/8/8/4P3/R3K2R w KQkq - 0 1');
 		board.generateLegalMoves();
 		const move = board.findMove('e2', 'e4');
 		assert(move != null);
@@ -227,8 +197,7 @@ describe('algebraic notation', () => {
 	] as const;
 
 	it.each(promotionCases)('parses and formats the %s promotion suffix', (algebraic, promotion) => {
-		const board = new ChessBoard();
-		expect(loadFenError(board, '8/P6k/8/8/8/8/8/4K3 w - - 0 1')).toBeNullable();
+		const board = parseFenOrThrow('8/P6k/8/8/8/8/8/4K3 w - - 0 1');
 		const [move, error] = calculateMoveFromAlgebraic(board, algebraic);
 		expect(error).toBeNullable();
 		assert(move != null);
@@ -248,8 +217,7 @@ describe('algebraic notation', () => {
 	it.each(longAlgebraicCases)(
 		'formats long algebraic notation as %s',
 		(expected, fen, from, to) => {
-			const board = new ChessBoard();
-			expect(loadFenError(board, fen)).toBeNullable();
+			const board = parseFenOrThrow(fen);
 			board.generateLegalMoves();
 			const move = board.findMove(from, to);
 			assert(move != null);
@@ -267,8 +235,7 @@ describe('algebraic notation', () => {
 	] as const;
 
 	it.each(roundTripCases)('round-trips representative notation %s', (algebraic, fen) => {
-		const board = new ChessBoard();
-		expect(loadFenError(board, fen)).toBeNullable();
+		const board = parseFenOrThrow(fen);
 		const [move, error] = calculateMoveFromAlgebraic(board, algebraic);
 		expect(error).toBeNullable();
 		assert(move != null);
@@ -277,8 +244,7 @@ describe('algebraic notation', () => {
 	});
 
 	it('formats a black move symmetrically in short and long notation', () => {
-		const board = new ChessBoard();
-		expect(loadFenError(board, '1n2k3/8/8/8/8/8/8/4K3 b - - 0 1')).toBeNullable();
+		const board = parseFenOrThrow('1n2k3/8/8/8/8/8/8/4K3 b - - 0 1');
 		const [move, error] = calculateMoveFromAlgebraic(board, 'Nc6');
 		expect(error).toBeNullable();
 		assert(move != null);
@@ -296,8 +262,7 @@ describe('algebraic notation', () => {
 	] as const)(
 		'requires the capture marker in %s and rejects the mismatched notation %s',
 		(validAlgebraic, invalidAlgebraic, fen) => {
-			const board = new ChessBoard();
-			expect(loadFenError(board, fen)).toBeNullable();
+			const board = parseFenOrThrow(fen);
 
 			const [move, error] = calculateMoveFromAlgebraic(board, validAlgebraic);
 			expect(error).toBeNullable();
@@ -319,8 +284,7 @@ describe('algebraic notation', () => {
 	] as const)(
 		'rejects %s when the check suffix does not match the resulting position',
 		(algebraic, fen, expectedSuffix) => {
-			const board = new ChessBoard();
-			expect(loadFenError(board, fen)).toBeNullable();
+			const board = parseFenOrThrow(fen);
 
 			const [move, error] = calculateMoveFromAlgebraic(board, algebraic);
 
@@ -341,8 +305,7 @@ describe('algebraic notation', () => {
 	] as const)(
 		'accepts %s when the check suffix matches the resulting position',
 		(algebraic, fen) => {
-			const board = new ChessBoard();
-			expect(loadFenError(board, fen)).toBeNullable();
+			const board = parseFenOrThrow(fen);
 
 			const [move, error] = calculateMoveFromAlgebraic(board, algebraic);
 
@@ -354,8 +317,7 @@ describe('algebraic notation', () => {
 		['Qh5+', '4k3/8/8/8/8/8/8/3QK3 w - - 0 1', 'd1', 'h5'],
 		['Qg7#', '7k/8/5KQ1/8/8/8/8/8 w - - 0 1', 'g6', 'g7'],
 	] as const)('formats checking and checkmating moves as %s', (expected, fen, from, to) => {
-		const board = new ChessBoard();
-		expect(loadFenError(board, fen)).toBeNullable();
+		const board = parseFenOrThrow(fen);
 		board.generateLegalMoves();
 		const move = board.findMove(from, to);
 		assert(move != null);

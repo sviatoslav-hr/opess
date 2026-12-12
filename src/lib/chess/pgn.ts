@@ -1,7 +1,7 @@
 import { calculateMoveFromAlgebraic, type AlgebraicMoveError } from '$lib/chess/algebraic';
 import type { PieceColor } from '$lib/chess/basic';
-import { ChessBoard, ChessMove, type ChessMoveInfo } from '$lib/chess/engine';
-import { INITIAL_FEN, loadFen, type FENError } from '$lib/chess/fen';
+import { type ChessBoard, ChessMove, type ChessMoveInfo } from '$lib/chess/engine';
+import { INITIAL_FEN, parseFen, type FENError } from '$lib/chess/fen';
 import { PieceId } from './piece';
 
 export interface PGNMovesLine {
@@ -60,7 +60,6 @@ export class PGN {
 	line = 1;
 	lineOffset = 0;
 	tags: Record<string, string> = {};
-	board = new ChessBoard();
 
 	private constructor() {}
 
@@ -98,17 +97,15 @@ export class PGN {
 		this.lineOffset = 0;
 		this.parseMetadata();
 		const fen = this.tags['FEN'] ?? INITIAL_FEN;
-		this.board.clear();
-		const [, fenError] = loadFen(this.board, fen);
+		const [board, fenError] = parseFen(fen);
 		if (fenError) {
 			return [, fenError];
 		}
 
-		const rootNodeResult = this.parseSequence();
-		return rootNodeResult;
+		return this.parseSequence(board);
 	}
 
-	private parseSequence(isVariation = false): Either<PGNMoveNode[], PGNError> {
+	private parseSequence(board: ChessBoard, isVariation = false): Either<PGNMoveNode[], PGNError> {
 		let roots: PGNMoveNode[] = [];
 		let currentNode: PGNMoveNode | null = null;
 		let foundVariationEnd = false;
@@ -128,10 +125,9 @@ export class PGN {
 					});
 				}
 				this.consumeChar();
-				const board = this.board;
-				this.board = this.board.clone();
-				this.board.undoMove();
-				const [variations, error] = this.parseSequence(true);
+				const branch = board.clone();
+				branch.undoMove();
+				const [variations, error] = this.parseSequence(branch, true);
 				if (error) return [, error];
 				const parentNode = currentNode.prev;
 				if (parentNode) {
@@ -142,7 +138,6 @@ export class PGN {
 				} else {
 					roots.push(...variations);
 				}
-				this.board = board;
 				this.consumeChar(); // Consume ')'
 				continue;
 			} else if (isVariation && char === ')') {
@@ -170,10 +165,10 @@ export class PGN {
 
 			if (this.endsWithResultMarker()) break;
 
-			const [moveNumber, moveNumberError] = this.parseMoveNumber();
+			const [moveNumber, moveNumberError] = this.parseMoveNumber(board);
 			if (moveNumberError) return [, moveNumberError];
 			this.consumeWhitespaceAndEscapeLines();
-			if (this.board.isWhiteTurn && moveNumber == null) {
+			if (board.isWhiteTurn && moveNumber == null) {
 				// NOTE: For white there should always be a move number, unless we're done parsing.
 				//       And for black move number is optional.
 				if (this.hasMoreChars()) {
@@ -195,7 +190,7 @@ export class PGN {
 			}
 
 			let moveOffset = this.offset;
-			let [node, moveError] = this.parseMove();
+			let [node, moveError] = this.parseMove(board);
 			if (moveError) {
 				return pgnError({
 					type: 'invalidPGNMove',
@@ -205,7 +200,7 @@ export class PGN {
 			}
 			if (!node) {
 				// NOTE: For white there must be a move after a number.
-				if (this.board.isWhiteTurn) {
+				if (board.isWhiteTurn) {
 					return pgnError({
 						type: 'invalidPGN',
 						message: 'Expected move after move number',
@@ -226,11 +221,7 @@ export class PGN {
 				continue;
 			}
 			// PERF: We already know this move is legal, so no need to look for legal moves in the board.
-			this.board.makeMove(
-				node.move.fromSquare,
-				node.move.toSquare,
-				node.move.promotion ?? undefined
-			);
+			board.makeMove(node.move.fromSquare, node.move.toSquare, node.move.promotion ?? undefined);
 
 			while (true) {
 				const annotationOffset = this.offset;
@@ -296,7 +287,7 @@ export class PGN {
 		}
 	}
 
-	private parseMoveNumber(): Either<number | null, PGNError> {
+	private parseMoveNumber(board: ChessBoard): Either<number | null, PGNError> {
 		this.consumeWhitespaceAndEscapeLines();
 
 		const numberStart = this.offset;
@@ -315,9 +306,9 @@ export class PGN {
 
 		// NOTE: White moves are represented by a single dot (e.g. "1."),
 		//       while black moves are represented by three dots (e.g. "1...").
-		const expectedDotCount = this.board.isWhiteTurn ? 1 : 3;
+		const expectedDotCount = board.isWhiteTurn ? 1 : 3;
 		if (dotCount !== expectedDotCount) {
-			const color = this.board.isWhiteTurn ? 'white' : 'black';
+			const color = board.isWhiteTurn ? 'white' : 'black';
 			return pgnError({
 				type: 'invalidPGNMoveNumber',
 				message: `Invalid ${color} move number at ${this.locationStr()}, expected ${expectedDotCount} dot(s), got ${dotCount}`,
@@ -325,10 +316,10 @@ export class PGN {
 		}
 
 		const number = parseInt(this.pgn.slice(numberStart, numberEnd), 10);
-		if (number !== this.board.fullMoveNumber) {
+		if (number !== board.fullMoveNumber) {
 			return pgnError({
 				type: 'invalidPGNMoveNumber',
-				message: `Expected move number ${this.board.fullMoveNumber} at ${this.locationStr()}, got ${number}`,
+				message: `Expected move number ${board.fullMoveNumber} at ${this.locationStr()}, got ${number}`,
 			});
 		}
 
@@ -336,11 +327,11 @@ export class PGN {
 		return [number];
 	}
 
-	private parseMove(): Either<PGNMoveNode | null, AlgebraicMoveError> {
+	private parseMove(board: ChessBoard): Either<PGNMoveNode | null, AlgebraicMoveError> {
 		this.consumeWhitespaceAndEscapeLines();
 		const moveStr = this.consumeUntilChars(NON_MOVE_CHARS);
 		if (!moveStr) return [null];
-		const [movePacked, moveError] = calculateMoveFromAlgebraic(this.board, moveStr);
+		const [movePacked, moveError] = calculateMoveFromAlgebraic(board, moveStr);
 		if (moveError) {
 			return [, moveError];
 		}
@@ -349,7 +340,7 @@ export class PGN {
 			next: [],
 			prev: null,
 			algebraic: moveStr,
-			fullMoveNumber: this.board.fullMoveNumber,
+			fullMoveNumber: board.fullMoveNumber,
 		};
 		return [node];
 	}

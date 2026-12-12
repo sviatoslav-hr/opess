@@ -10,12 +10,8 @@ import {
 	type ChessSquareStr,
 } from '$lib/chess/basic';
 import { ChessBoard, ChessMove, chessMoveInfoEquals, type ChessMoveInfo } from '$lib/chess/engine';
-import { boardToFen, INITIAL_FEN, loadFen, type FENError } from '$lib/chess/fen';
+import { boardToFen, INITIAL_FEN, parseFenOrThrow } from '$lib/chess/fen';
 import { PieceId, PromotionPiece, type PieceId as PieceIdType } from '$lib/chess/piece';
-
-function loadFenError(board: ChessBoard, fen: string): FENError | null | undefined {
-	return loadFen(board, fen)[1];
-}
 
 describe('chess/engine', () => {
 	describe('board state basics', () => {
@@ -61,9 +57,9 @@ describe('chess/engine', () => {
 			board.placePiece('e1', null);
 			expect(board.isKingAttacked(PieceColor.WHITE)).toBe(false);
 
-			expect(loadFenError(board, 'k3r3/8/8/8/8/8/8/4K3 w - - 0 1')).toBeUndefined();
-			expect(board.isKingAttacked(PieceColor.WHITE)).toBe(true);
-			expect(board.clone().isKingAttacked(PieceColor.WHITE)).toBe(true);
+			const parsed = parseFenOrThrow('k3r3/8/8/8/8/8/8/4K3 w - - 0 1');
+			expect(parsed.isKingAttacked(PieceColor.WHITE)).toBe(true);
+			expect(parsed.clone().isKingAttacked(PieceColor.WHITE)).toBe(true);
 		});
 
 		it('detects pawn attacks in both directions', () => {
@@ -84,17 +80,17 @@ describe('chess/engine', () => {
 		});
 
 		it('reports whether the side to move is in check', () => {
-			const checkedBoard = boardFromFen('4k3/8/8/7Q/8/8/8/4K3 b - - 0 1');
-			const safeBoard = boardFromFen('4k3/8/8/7Q/8/8/8/4K3 w - - 0 1');
+			const checkedBoard = parseFenOrThrow('4k3/8/8/7Q/8/8/8/4K3 b - - 0 1');
+			const safeBoard = parseFenOrThrow('4k3/8/8/7Q/8/8/8/4K3 w - - 0 1');
 
 			expect(checkedBoard.isCheck()).toBe(true);
 			expect(safeBoard.isCheck()).toBe(false);
 		});
 
 		it('distinguishes check from checkmate', () => {
-			const checkedBoard = boardFromFen('4k3/8/8/7Q/8/8/8/4K3 b - - 0 1');
+			const checkedBoard = parseFenOrThrow('4k3/8/8/7Q/8/8/8/4K3 b - - 0 1');
 			checkedBoard.generateLegalMoves();
-			const checkmatedBoard = boardFromFen('7k/6Q1/5K2/8/8/8/8/8 b - - 0 1');
+			const checkmatedBoard = parseFenOrThrow('7k/6Q1/5K2/8/8/8/8/8 b - - 0 1');
 			checkmatedBoard.generateLegalMoves();
 
 			expect(checkedBoard.isCheck()).toBe(true);
@@ -487,6 +483,40 @@ describe('chess/engine', () => {
 			expect(legalMoveStringsOf(board)).toContain('e5d6');
 		});
 
+		it('preserves an occupied en passant target and generates only the ordinary capture', () => {
+			const board = parseFenOrThrow('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 12');
+			board.generateLegalMoves();
+			const staleCapture = board.findMove('e5', 'd6')!;
+			board.placePiece('d6', PieceId.BLACK_KNIGHT);
+			const before = boardToFen(board);
+
+			expect(board.applyTemporaryMove(staleCapture)).toBeNull();
+			board.generateLegalMoves();
+			expect(boardToFen(board)).toBe(before);
+			expect(board.legalMovesThisTurn.some(ChessMove.isEnPassantCaptureIn)).toBe(false);
+			const capture = board.makeMove('e5', 'd6');
+			expect(ChessMove.capturedPieceOf(capture!)).toBe(PieceId.BLACK_KNIGHT);
+			expect(board.getPiece('d5')).toBe(PieceId.BLACK_PAWN);
+			expect(board.undoMove()).toBe(true);
+			expect(boardToFen(board)).toBe(before);
+		});
+
+		it.each(['d1', 'd3', 'd6'] as const)('ignores impossible en passant target %s', (target) => {
+			const board = parseFenOrThrow('4k3/8/8/4P3/8/8/3p4/6K1 w - - 0 12');
+			board.enPassantTarget = square(target);
+			const before = boardToFen(board);
+			board.generateLegalMoves();
+			expect(boardToFen(board)).toBe(before);
+			expect(board.legalMovesThisTurn.some(ChessMove.isEnPassantCaptureIn)).toBe(false);
+		});
+
+		it('ignores a pawn placed directly on its promotion rank', () => {
+			const board = createBoardWithPieces([['a8', PieceId.WHITE_PAWN]]);
+			board.generateLegalMoves();
+			expect(board.legalMovesThisTurn).toEqual([]);
+			expect(board.getPiece('a8')).toBe(PieceId.WHITE_PAWN);
+		});
+
 		it('rejects moves that would leave the king in check', () => {
 			const board = createBoardWithPieces([
 				['e1', PieceId.WHITE_KING],
@@ -569,7 +599,7 @@ describe('chess/engine', () => {
 		});
 
 		it('generates initial-position perft counts through depth 3', () => {
-			const board = boardFromFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+			const board = parseFenOrThrow('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
 
 			expect(perft(board, 1)).toBe(20);
 			expect(perft(board, 2)).toBe(400);
@@ -579,7 +609,7 @@ describe('chess/engine', () => {
 		// Kiwipete is a standard chess-engine test position designed to exercise castling,
 		// pins, captures, and other move-generation edge cases in a compact position.
 		it('generates the established Kiwipete position count at depth 1', () => {
-			const board = boardFromFen(
+			const board = parseFenOrThrow(
 				'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1'
 			);
 
@@ -720,7 +750,7 @@ describe('chess/engine', () => {
 		});
 
 		it('tracks a moved king and restores its location on undo', () => {
-			const board = boardFromFen('k3r3/8/8/8/8/8/8/4K3 w - - 0 1');
+			const board = parseFenOrThrow('k3r3/8/8/8/8/8/8/4K3 w - - 0 1');
 			expect(board.isKingAttacked(PieceColor.WHITE)).toBe(true);
 			board.generateLegalMoves();
 
@@ -1027,7 +1057,7 @@ describe('chess/engine', () => {
 
 	describe('indexed move navigation', () => {
 		it('does nothing at navigation limits', () => {
-			const board = boardFromFen(INITIAL_FEN);
+			const board = parseFenOrThrow(INITIAL_FEN);
 			board.generateLegalMoves();
 			const before = boardStateOf(board);
 			expect(board.canUndo).toBe(false);
@@ -1040,7 +1070,7 @@ describe('chess/engine', () => {
 		});
 
 		it('keeps only applied captures when cloning a board', () => {
-			const board = boardFromFen(INITIAL_FEN);
+			const board = parseFenOrThrow(INITIAL_FEN);
 			board.generateLegalMoves();
 			for (const [from, to] of [
 				['e2', 'e4'],
@@ -1062,17 +1092,18 @@ describe('chess/engine', () => {
 		});
 
 		it('does not carry captures over when loading a new FEN', () => {
-			const board = boardFromFen('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 12');
+			const board = parseFenOrThrow('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 12');
 			board.generateLegalMoves();
 			expect(board.makeMove('e5', 'd6')).not.toBeNull();
 			expect(board.capturedPieces).toEqual([[PieceId.BLACK_PAWN], []]);
 
-			expect(loadFenError(board, INITIAL_FEN)).toBeUndefined();
-			expect(board.capturedPieces).toEqual([[], []]);
+			const fresh = parseFenOrThrow(INITIAL_FEN);
+			expect(fresh.capturedPieces).toEqual([[], []]);
+			expect(board.capturedPieces).toEqual([[PieceId.BLACK_PAWN], []]);
 		});
 
 		it('keeps one recorded sequence while navigating repeated half-moves', () => {
-			const board = boardFromFen(INITIAL_FEN);
+			const board = parseFenOrThrow(INITIAL_FEN);
 			board.generateLegalMoves();
 			const history = board.moveHistory;
 			for (const [from, to] of [
@@ -1107,7 +1138,7 @@ describe('chess/engine', () => {
 		});
 
 		it('truncates the continuation only after a successful new move', () => {
-			const board = boardFromFen(INITIAL_FEN);
+			const board = parseFenOrThrow(INITIAL_FEN);
 			board.generateLegalMoves();
 			board.makeMove('e2', 'e4');
 			board.makeMove('e7', 'e5');
@@ -1130,7 +1161,7 @@ describe('chess/engine', () => {
 		});
 
 		it('leaves redo intact during move generation and nested temporary calculations', () => {
-			const board = boardFromFen(INITIAL_FEN);
+			const board = parseFenOrThrow(INITIAL_FEN);
 			board.generateLegalMoves();
 			board.makeMove('e2', 'e4');
 			board.makeMove('e7', 'e5');
@@ -1168,7 +1199,7 @@ describe('chess/engine', () => {
 		});
 
 		it('does not advance history or position when a recorded redo move is no longer legal', () => {
-			const board = boardFromFen(INITIAL_FEN);
+			const board = parseFenOrThrow(INITIAL_FEN);
 			board.generateLegalMoves();
 			board.makeMove('e2', 'e4');
 			board.undoMove();
@@ -1186,7 +1217,7 @@ describe('chess/engine', () => {
 		});
 
 		it('invalidates legal move caches when navigation skips generation', () => {
-			const board = boardFromFen(INITIAL_FEN);
+			const board = parseFenOrThrow(INITIAL_FEN);
 			board.generateLegalMoves();
 			board.makeMove('e2', 'e4');
 			board.makeMove('e7', 'e5');
@@ -1201,7 +1232,7 @@ describe('chess/engine', () => {
 		});
 
 		it('clones the applied index and redo continuation without sharing array storage', () => {
-			const board = boardFromFen(INITIAL_FEN);
+			const board = parseFenOrThrow(INITIAL_FEN);
 			board.generateLegalMoves();
 			board.makeMove('e2', 'e4');
 			board.makeMove('e7', 'e5');
@@ -1223,13 +1254,15 @@ describe('chess/engine', () => {
 			expect(ChessMove.toString(clone.moveHistory[1].move)).toBe('c7c5');
 		});
 
-		it('resets both applied and future moves when loading a new FEN', () => {
-			const board = boardFromFen(INITIAL_FEN);
-			board.generateLegalMoves();
-			board.makeMove('e2', 'e4');
-			board.makeMove('e7', 'e5');
-			board.undoMove();
-			expect(loadFenError(board, '4k3/8/8/8/8/8/8/4K3 b - - 4 7')).toBeUndefined();
+		it('parses a new board independently of applied and future moves', () => {
+			const previous = parseFenOrThrow(INITIAL_FEN);
+			previous.generateLegalMoves();
+			previous.makeMove('e2', 'e4');
+			previous.makeMove('e7', 'e5');
+			previous.undoMove();
+			const board = parseFenOrThrow('4k3/8/8/8/8/8/8/4K3 b - - 4 7');
+			expect(previous.canUndo).toBe(true);
+			expect(previous.redoMove()).toBe(true);
 			expect(board.moveHistory).toEqual([]);
 			expect(board.appliedMoveCount).toBe(0);
 			expect(board.canUndo).toBe(false);
@@ -1315,13 +1348,6 @@ function legalMoveStringsOf(board: ChessBoard): string[] {
 
 function expectLegalMovesToContain(board: ChessBoard, expectedMoveStrings: string[]): void {
 	expect(legalMoveStringsOf(board)).toEqual(expect.arrayContaining(expectedMoveStrings));
-}
-
-function boardFromFen(fen: string): ChessBoard {
-	const board = new ChessBoard();
-	const error = loadFenError(board, fen);
-	expect(error).toBeUndefined();
-	return board;
 }
 
 /**

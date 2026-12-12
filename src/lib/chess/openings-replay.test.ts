@@ -1,19 +1,15 @@
 import { describe, it } from 'vitest';
 
 import { moveToAlgebraic } from '$lib/chess/algebraic';
-import { ChessBoard, ChessMove } from '$lib/chess/engine';
-import { loadFen } from '$lib/chess/fen';
+import { type ChessBoard, ChessMove } from '$lib/chess/engine';
+import { parseFenOrThrow } from '$lib/chess/fen';
 import { getOpenings } from '$lib/chess/openings';
 import type { PGNMoveNode } from '$lib/chess/pgn';
 
 describe('opening tree replay', () => {
 	it('formats and applies every move on every branch', () => {
 		for (const opening of getOpenings()) {
-			const board = new ChessBoard();
-			const [, fenError] = loadFen(board, opening.fen);
-			if (fenError) {
-				throw new Error(`Failed to load FEN for ${opening.name}: ${fenError.message}`);
-			}
+			const board = parseFenOrThrow(opening.fen);
 			board.generateLegalMoves();
 
 			for (const firstNode of opening.rootNodes) {

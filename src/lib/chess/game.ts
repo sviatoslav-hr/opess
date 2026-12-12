@@ -1,7 +1,7 @@
 import { moveToAlgebraic } from '$lib/chess/algebraic';
 import type { PieceColor } from '$lib/chess/basic';
-import { ChessBoard, ChessMove, type ChessMoveRecord } from '$lib/chess/engine';
-import { INITIAL_FEN, loadFen, type FENError } from '$lib/chess/fen';
+import { type ChessBoard, ChessMove, type ChessMoveRecord } from '$lib/chess/engine';
+import { INITIAL_FEN, parseFen, type FENError } from '$lib/chess/fen';
 import { matchOpeningNextNode, type Opening } from '$lib/chess/openings';
 import type { PGNMoveNode } from '$lib/chess/pgn';
 
@@ -26,8 +26,7 @@ export class ChessGame {
 	}
 
 	static fromFen(fen = INITIAL_FEN, opening: Opening | null = null): Either<ChessGame, FENError> {
-		const board = new ChessBoard();
-		const [, error] = loadFen(board, fen);
+		const [board, error] = parseFen(fen);
 		if (error) return [, error];
 		board.generateLegalMoves();
 		return [new ChessGame(board, opening)];

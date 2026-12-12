@@ -1,13 +1,12 @@
 import { moveToLongAlgebraic } from '$lib/chess/algebraic';
 import { PieceColor } from '$lib/chess/basic';
-import { ChessBoard, chessMoveInfoEquals, type ChessMoveInfo } from '$lib/chess/engine';
+import { type ChessBoard, chessMoveInfoEquals, type ChessMoveInfo } from '$lib/chess/engine';
+import { parseFen } from '$lib/chess/fen';
 import JOBAVA_LONDON_PGN from '$lib/chess/openings/jobava-london.pgn?raw';
 import LONDON_SYSTEM_PGN from '$lib/chess/openings/london-system.pgn?raw';
 import QUEENS_PAWN_PGN from '$lib/chess/openings/queens-pawn.pgn?raw';
 import SCANDINAVIAN_PGN from '$lib/chess/openings/scandinavian.pgn?raw';
 import { PGN, type PGNMoveNode } from '$lib/chess/pgn';
-
-import { loadFen } from '$lib/chess/fen';
 
 const OPENING_PGNS = [
 	LONDON_SYSTEM_PGN,
@@ -94,8 +93,7 @@ export function createBoardFromOpeningNode(
 	opening: Opening,
 	destNode: PGNMoveNode | null
 ): Either<ChessBoard, Error> {
-	const board = new ChessBoard();
-	const [, fenError] = loadFen(board, opening.fen);
+	const [board, fenError] = parseFen(opening.fen);
 	if (fenError) {
 		return [, new Error(fenError.message)];
 	}

@@ -12,6 +12,7 @@
 
 	const generatedId = $props.id();
 	let { id = generatedId, class: className, value, disabled = false, onChange }: Props = $props();
+	let draft = $derived(value);
 	let isValid = $state(true);
 
 	const debouncedValidate = debounce((newValue: string) => {
@@ -23,21 +24,20 @@
 		}
 	}, 300);
 
-	function onInput() {
-		debouncedValidate(value);
-	}
-
 	$effect(() => {
-		// Cancel pending validation when the component is destroyed
-		return () => debouncedValidate.cancel();
+		// An opening can disable editing without changing the starting FEN.
+		if (disabled) draft = value;
+		if (draft === value) isValid = true;
+		else debouncedValidate(draft);
+		return debouncedValidate.cancel;
 	});
 </script>
 
 <textarea
 	{id}
-	bind:value
+	bind:value={draft}
 	{disabled}
-	oninput={onInput}
+	aria-invalid={!isValid}
 	class={cn(
 		'max-w-50 resize-none rounded border-(length:--spacing-border) px-3 py-2 outline-0',
 		isValid ? 'border-teal-700' : 'border-red-500',
