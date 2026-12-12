@@ -34,7 +34,5 @@
 
 ## Engine
 
-- [ ] Add move-legality regression tests: _small_
-  - [ ] Queenside castling is blocked when `b1` or `b8` is the only occupied square between the king and rook. _small_
-  - [ ] En passant is rejected if it exposes the moving side's king to check. _small_
+- [ ] Add a regression test that rejects en passant if it exposes the moving side's king to check. _small_
 - [ ] FEN - implement features from `it.todo(...)` in tests (validation) _medium_

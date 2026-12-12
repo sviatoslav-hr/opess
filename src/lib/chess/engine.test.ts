@@ -559,6 +559,19 @@ describe('chess/engine', () => {
 			expect(moveStrings).toContain('e1g1');
 		});
 
+		it.each([
+			['b1', '4k3/8/8/8/8/8/8/RN2K3 w Q - 0 1', 'e1', 'c1'],
+			['b8', 'rn2k3/8/8/8/8/8/8/4K3 b q - 0 1', 'e8', 'c8'],
+		] as const)('blocks queenside castling when only %s is occupied', (blocker, fen, from, to) => {
+			const board = parseFenOrThrow(fen);
+			board.generateLegalMoves();
+			expect(board.findMove(from, to)).toBeNull();
+
+			board.placePiece(blocker, null);
+			board.generateLegalMoves();
+			expect(board.findMove(from, to)).not.toBeNull();
+		});
+
 		it('does not allow castling out of check', () => {
 			const board = createBoardWithPieces([
 				['e1', PieceId.WHITE_KING],
