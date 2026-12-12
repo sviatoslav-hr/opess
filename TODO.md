@@ -34,5 +34,4 @@
 
 ## Engine
 
-- [ ] Add a regression test that rejects en passant if it exposes the moving side's king to check. _small_
 - [ ] FEN - implement features from `it.todo(...)` in tests (validation) _medium_

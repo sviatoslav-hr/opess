@@ -492,6 +492,26 @@ describe('chess/engine', () => {
 			expect(legalMoveStringsOf(board)).toContain('e5d6');
 		});
 
+		it.each([
+			['e5', 'd6', 'a5', '4k3/8/8/r2pP2K/8/8/8/8 w - d6 0 12'],
+			['e4', 'd3', 'a4', '8/8/8/8/R2Pp2k/8/8/4K3 b - d3 0 12'],
+		] as const)(
+			'rejects en passant from %s to %s when it exposes the king to the rook on %s',
+			(from, to, rookSquare, fen) => {
+				const board = parseFenOrThrow(fen);
+				board.generateLegalMoves();
+				expect(board.isCheck()).toBe(false);
+				expect(board.findMove(from, to)).toBeNull();
+				expect(boardToFen(board)).toBe(fen);
+
+				board.placePiece(rookSquare, null);
+				board.generateLegalMoves();
+				const capture = board.findMove(from, to);
+				assert(capture != null);
+				expect(ChessMove.isEnPassantCaptureIn(capture)).toBe(true);
+			}
+		);
+
 		it('preserves an occupied en passant target and generates only the ordinary capture', () => {
 			const board = parseFenOrThrow('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 12');
 			board.generateLegalMoves();
