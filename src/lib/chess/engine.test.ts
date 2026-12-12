@@ -99,6 +99,15 @@ describe('chess/engine', () => {
 			expect(checkmatedBoard.isCheckmate()).toBe(true);
 		});
 
+		it('checks for legal replies before declaring mate after a checking move', () => {
+			const board = parseFenOrThrow('4k3/8/8/8/7Q/8/8/4K3 w - - 0 1');
+			board.generateLegalMoves();
+			expect(board.applyMove(board.findMove('h4', 'h5')!)).toBe(true);
+
+			expect(board.isCheck()).toBe(true);
+			expect(board.isCheckmate()).toBe(false);
+		});
+
 		it('reports invalid square input through public APIs', () => {
 			const board = new ChessBoard();
 
@@ -684,6 +693,44 @@ describe('chess/engine', () => {
 			expect(board.getPiece('e4')).toBe(null);
 		});
 
+		it('rejects a second White move even when it was cached before the first move', () => {
+			const board = parseFenOrThrow(INITIAL_FEN);
+			board.generateLegalMoves();
+			const d4 = board.findMove('d2', 'd4')!;
+			expect(board.applyMove(board.findMove('e2', 'e4')!)).toBe(true);
+			const afterE4 = boardToFen(board);
+
+			expect(board.applyMove(d4)).toBe(false);
+			expect(board.makeMove('d2', 'd4')).toBeNull();
+			expect(board.findMovesByPiece(PieceId.WHITE_PAWN)).toEqual([]);
+			expect(boardToFen(board)).toBe(afterE4);
+			expect(board.moveHistory).toHaveLength(1);
+
+			board.generateLegalMoves();
+			expect(board.makeMove('e7', 'e5')).not.toBeNull();
+		});
+
+		it('rejects a cached pawn push after a blocker is placed on its path', () => {
+			const board = parseFenOrThrow(INITIAL_FEN);
+			board.generateLegalMoves();
+			const e4 = board.findMove('e2', 'e4')!;
+			board.placePiece('e3', PieceId.WHITE_KNIGHT);
+
+			expect(board.legalMovesGenerated).toBe(false);
+			expect(board.applyTemporaryMove(e4)).toBeNull();
+			expect(board.findMove('e2', 'e4')).toBeNull();
+		});
+
+		it('rejects a cached castle after castling rights are revoked', () => {
+			const board = parseFenOrThrow('4k3/8/8/8/8/8/8/4K2R w K - 0 1');
+			board.generateLegalMoves();
+			const castle = board.findMove('e1', 'g1')!;
+			board.castlingRights = 0;
+
+			expect(board.applyMove(castle)).toBe(false);
+			expect(board.findMove('e1', 'g1')).toBeNull();
+		});
+
 		it('applies a generated quiet move and toggles the turn', () => {
 			const board = createBoardWithPieces([['b1', PieceId.WHITE_KNIGHT]]);
 			board.generateLegalMoves();
@@ -1224,8 +1271,10 @@ describe('chess/engine', () => {
 			board.undoMove(true);
 			board.undoMove(true);
 			expect(board.legalMovesGenerated).toBe(false);
+			expect(board.legalMovesThisTurn).toEqual([]);
 			expect(board.redoMove(true)).toBe(true);
 			expect(board.legalMovesGenerated).toBe(false);
+			expect(board.legalMovesThisTurn).toEqual([]);
 			expect(board.redoMove()).toBe(true);
 			expect(board.legalMovesGenerated).toBe(true);
 			expect(board.appliedMoveCount).toBe(2);

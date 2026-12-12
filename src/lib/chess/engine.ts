@@ -32,17 +32,43 @@ export class ChessBoard {
 	halfMoveClock = 0;
 	/** The number of the full moves. It starts at 1 and is incremented after Black's move. */
 	fullMoveNumber = 1;
-	legalMovesGenerated = false;
 	/** Recorded moves, including the unapplied continuation available to redo. */
 	readonly moveHistory: ChessMoveRecord[] = [];
 	appliedMoveCount = 0;
-	readonly legalMovesThisTurn: ChessMove[] = [];
 	/** [white, black] */
 	readonly capturedPieces: [PieceId[], PieceId[]] = [[], []];
 
+	private legalMoveCache: {
+		turnColor: PieceColor;
+		castlingRights: number;
+		enPassantTarget: ChessSquare | null;
+		moves: readonly ChessMove[];
+	} | null = null;
 	private readonly pseudoLegalMoves: ChessMove[] = [];
 	/** [white, black] */
 	private readonly kingSquares: [ChessSquare | null, ChessSquare | null] = [null, null];
+
+	// Piece writes invalidate the cache directly. These position fields can also change independently.
+	private get currentLegalMoves(): readonly ChessMove[] | null {
+		const cache = this.legalMoveCache;
+		if (
+			!cache ||
+			cache.turnColor !== this.turnColor ||
+			cache.castlingRights !== this.castlingRights ||
+			cache.enPassantTarget !== this.enPassantTarget
+		) {
+			return null;
+		}
+		return cache.moves;
+	}
+
+	get legalMovesGenerated(): boolean {
+		return this.currentLegalMoves !== null;
+	}
+
+	get legalMovesThisTurn(): readonly ChessMove[] {
+		return this.currentLegalMoves ?? [];
+	}
 
 	get isWhiteTurn(): boolean {
 		return this.turnColor === PieceColor.WHITE;
@@ -92,6 +118,7 @@ export class ChessBoard {
 			}
 		}
 
+		this.legalMoveCache = null;
 		this.board[square] = pieceId ?? PieceId.NONE;
 
 		if (pieceId != null && PieceId.isKing(pieceId)) {
@@ -270,7 +297,6 @@ export class ChessBoard {
 			if (rookPiece != null) this.placePiece(rookFromSquare, rookPiece);
 			this.placePiece(rookToSquare, null);
 		}
-		this.legalMovesGenerated = false;
 		if (!skipGeneration) this.generateLegalMoves();
 	}
 
@@ -368,25 +394,30 @@ export class ChessBoard {
 			this.fullMoveNumber++;
 		}
 		this.turnColor = PieceColor.opposite(this.turnColor);
-		this.legalMovesGenerated = false;
 
 		return record;
 	}
 
 	generateLegalMoves(): void {
 		this.generateAllPseudoLegalMoves();
-		this.legalMovesThisTurn.length = 0;
+		// Temporary moves invalidate the cache, so publish only the completed list.
+		const moves: ChessMove[] = [];
 		const color = this.turnColor; // Save color because applying move changes turn.
 		for (const move of this.pseudoLegalMoves) {
 			const record = this.applyTemporaryMove(move, /*skipValidation*/ true);
 			if (!record) continue;
 			try {
-				if (!this.isKingAttacked(color)) this.legalMovesThisTurn.push(move);
+				if (!this.isKingAttacked(color)) moves.push(move);
 			} finally {
 				this.reverseTemporaryMove(record, /*skipGeneration*/ true);
 			}
 		}
-		this.legalMovesGenerated = true;
+		this.legalMoveCache = {
+			turnColor: color,
+			castlingRights: this.castlingRights,
+			enPassantTarget: this.enPassantTarget,
+			moves: Object.freeze(moves),
+		};
 	}
 
 	// NOTE: All Legal moves, except may leave the king in check
@@ -593,7 +624,9 @@ export class ChessBoard {
 	}
 
 	isCheckmate(): boolean {
-		return this.isCheck() && this.legalMovesThisTurn.length === 0;
+		if (!this.isCheck()) return false;
+		if (!this.legalMovesGenerated) this.generateLegalMoves();
+		return this.legalMovesThisTurn.length === 0;
 	}
 
 	isKingAttacked(color: PieceColor = this.turnColor): boolean {
@@ -687,8 +720,7 @@ export class ChessBoard {
 		this.fullMoveNumber = 1;
 		this.moveHistory.length = 0;
 		this.appliedMoveCount = 0;
-		this.legalMovesGenerated = false;
-		this.legalMovesThisTurn.length = 0;
+		this.legalMoveCache = null;
 		this.pseudoLegalMoves.length = 0;
 		this.capturedPieces[PieceColor.WHITE].length = 0;
 		this.capturedPieces[PieceColor.BLACK].length = 0;
@@ -705,10 +737,9 @@ export class ChessBoard {
 		newBoard.castlingRights = this.castlingRights;
 		newBoard.halfMoveClock = this.halfMoveClock;
 		newBoard.fullMoveNumber = this.fullMoveNumber;
-		newBoard.legalMovesGenerated = this.legalMovesGenerated;
+		newBoard.legalMoveCache = this.legalMoveCache;
 		newBoard.moveHistory.push(...this.moveHistory);
 		newBoard.appliedMoveCount = this.appliedMoveCount;
-		newBoard.legalMovesThisTurn.push(...this.legalMovesThisTurn);
 		newBoard.pseudoLegalMoves.push(...this.pseudoLegalMoves);
 		newBoard.capturedPieces[PieceColor.WHITE].push(...this.capturedPieces[PieceColor.WHITE]);
 		newBoard.capturedPieces[PieceColor.BLACK].push(...this.capturedPieces[PieceColor.BLACK]);
