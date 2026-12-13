@@ -403,7 +403,7 @@
 />
 
 <div
-	class={cn('fixed top-0 left-0 h-screen w-screen bg-[#121818] ', {
+	class={cn('fixed inset-0 bg-[#121818]', {
 		'cursor-grabbing': cursor === 'grabbing',
 		'cursor-pointer': cursor === 'pointer',
 	})}
