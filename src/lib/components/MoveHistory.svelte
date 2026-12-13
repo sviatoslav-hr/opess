@@ -38,7 +38,7 @@
 
 <div
 	class={cn(
-		'rounded border-(length:--spacing-border) border-teal-700 bg-teal-900/50 px-3 py-2',
+		'rounded border-(length:--spacing-border) border-teal-700 bg-transparent px-3 py-2',
 		classInput
 	)}
 >
@@ -51,8 +51,9 @@
 				<div class="grid grid-cols-[1.5rem_1fr_1fr] gap-2 text-sm">
 					<div class="opacity-50">{row.moveNumber}.</div>
 					<div
-						class={cn('font-mono', {
+						class={cn('content-center py-1 pl-2 font-mono', {
 							'opacity-40': row.whiteMove && row.whiteMove.index >= appliedMoveCount,
+							'rounded bg-teal-800': row.whiteMove && row.whiteMove.index === appliedMoveCount - 1,
 						})}
 						title={row.whiteMove && row.whiteMove.index >= appliedMoveCount
 							? 'Undone move'
@@ -61,8 +62,9 @@
 						{row.whiteMove?.algebraic ?? ''}
 					</div>
 					<div
-						class={cn('font-mono', {
+						class={cn('content-center py-1 pl-2 font-mono', {
 							'opacity-40': row.blackMove && row.blackMove.index >= appliedMoveCount,
+							'rounded bg-teal-800': row.blackMove && row.blackMove.index === appliedMoveCount - 1,
 						})}
 						title={row.blackMove && row.blackMove.index >= appliedMoveCount
 							? 'Undone move'

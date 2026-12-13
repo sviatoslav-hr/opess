@@ -20,6 +20,7 @@
 		rotation?: PieceColorName;
 		board: ChessBoard;
 		coordinates?: Coordinates;
+		showPieceLines?: boolean;
 		onMove: (move: ChessMove) => void | Promise<void>;
 		autoMove?: AutoMove | null;
 	}
@@ -31,7 +32,6 @@
 
 	let tileSizePx = $state(0);
 	let mousePosition = $state({ x: 0, y: 0 });
-	const showPieceLines = true;
 	const showDebugCoords = false;
 	const showDebugBorders = false;
 
@@ -40,6 +40,7 @@
 		rotation = 'white',
 		board,
 		coordinates = 'inside',
+		showPieceLines = false,
 		onMove,
 		autoMove = null,
 	}: Props = $props();

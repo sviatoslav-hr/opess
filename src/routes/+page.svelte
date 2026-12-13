@@ -13,7 +13,7 @@
 		type PGNMoveNode,
 	} from '$lib/chess/pgn';
 	import { PieceId } from '$lib/chess/piece';
-	import { errorAlert, successAlert } from '$lib/components/Alert';
+	import { errorAlert } from '$lib/components/Alert';
 	import Alert, { type AlertInfo } from '$lib/components/Alert.svelte';
 	import Board, { type AutoMove } from '$lib/components/Board.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -51,6 +51,10 @@
 			!isAutoPlayingMove &&
 			gameView.moves.some((move) => move.color === currentOpening?.color)
 	);
+	let openingGameFinished = $derived(
+		gameView.currentOpeningNode !== null &&
+			countPGNNextMoveVariations(gameView.currentOpeningNode) === 0
+	);
 	const title = page.url.href.includes('localhost') ? 'Opess (dev)' : 'Opess';
 	const view = $derived(
 		browser ? parseView(page.url.searchParams.get(VIEW_URL_KEY)) : DEFAULT_VIEW
@@ -83,6 +87,7 @@
 			appliedMoveCount: game.board.appliedMoveCount,
 			canUndo: game.canUndo,
 			canRedo: game.canRedo,
+			currentOpeningNode: game.currentOpeningNode,
 		};
 	}
 
@@ -125,6 +130,7 @@
 	async function movePiece(movePacked: ChessMove) {
 		if (isAutoPlayingMove) return;
 		const move = ChessMove.unpack(movePacked);
+		alert = null;
 
 		if (currentOpening) {
 			if (PieceId.colorOf(move.movedPiece) !== currentOpening.color) {
@@ -150,7 +156,6 @@
 			await autoPlayOpeningOpponentMove(currentOpening, nextNode);
 			game.completeTurn();
 			refreshGameView();
-			updateOpeningCompletionAlert();
 			return;
 		}
 
@@ -160,7 +165,6 @@
 		}
 		game.completeTurn();
 		refreshGameView();
-		alert = null;
 	}
 
 	async function selectOpening(opening: Opening) {
@@ -180,7 +184,6 @@
 		await autoPlayOpeningOpponentMove(opening, null);
 		game.finishSetup();
 		refreshGameView();
-		updateOpeningCompletionAlert();
 	}
 
 	async function restartOpening(): Promise<void> {
@@ -251,7 +254,7 @@
 			alert = errorAlert('Failed to undo the recorded moves.');
 			return;
 		}
-		updateOpeningCompletionAlert();
+		alert = null;
 	}
 
 	function redoGameMove(): void {
@@ -262,24 +265,7 @@
 		}
 		refreshGameView();
 		autoMove = null;
-		updateOpeningCompletionAlert();
-	}
-
-	function updateOpeningCompletionAlert(): void {
-		if (!currentOpening) {
-			alert = null;
-			return;
-		}
-		const successMessage = getOpeningSuccessMessage();
-		alert = successMessage ? successAlert(successMessage) : null;
-	}
-
-	function getOpeningSuccessMessage(): string | null {
-		const currentOpeningNode = game.currentOpeningNode;
-		if (!currentOpening || !currentOpeningNode) return null;
-		const nextMovesCount = countPGNNextMoveVariations(currentOpeningNode);
-		if (nextMovesCount > 0) return null;
-		return `Opening complete: ${currentOpening.name}.`;
+		alert = null;
 	}
 
 	async function saveUrlParam(key: string, value: string): Promise<void> {
@@ -297,17 +283,8 @@
 	<title>{title}</title>
 </svelte:head>
 
-<main class="flex grow flex-row items-stretch justify-between gap-4 overflow-hidden p-4">
+<main class="flex grow flex-row items-stretch justify-center gap-4 overflow-hidden p-4">
 	{#if view === 'board'}
-		<div class="shrink-0">
-			<FenInput
-				class="w-96"
-				value={currentFenStr}
-				disabled={isAutoPlayingMove || !!currentOpening || canUndo}
-				onChange={loadGameFromFen}
-			/>
-		</div>
-
 		<Board
 			{board}
 			rotation={boardRotation}
@@ -316,48 +293,86 @@
 			class="min-w-0 flex-1"
 			coordinates={isCoordsInside ? 'inside' : 'outside'}
 		/>
+
+		<div class="flex w-60 flex-col justify-start gap-2">
+			<div class="flex min-h-0 flex-1 flex-col gap-2">
+				<div class="flex gap-2">
+					<Button class="mt-auto flex-1" icon="edit" onClick={() => setView('editor')}
+						>Editor</Button
+					>
+				</div>
+				<OpeningSelector
+					{openings}
+					selectedId={currentOpening?.id ?? null}
+					disabled={isAutoPlayingMove}
+					onSelected={selectOpening}
+				/>
+
+				<div class="grid grid-cols-2 gap-2">
+					<div
+						class={cn('h-10 content-center rounded text-center text-base font-medium', {
+							'bg-white text-black ': board.turnColor === PieceColor.WHITE,
+							'bg-black text-white': board.turnColor === PieceColor.BLACK,
+						})}
+					>
+						{board.turnColor === PieceColor.WHITE ? 'White' : 'Black'}'s turn
+					</div>
+					<div class="grid grid-cols-2 gap-2">
+						<Button
+							variant="outlined"
+							icon="coordinates"
+							onClick={() => (isCoordsInside = !isCoordsInside)}
+							><span class="sr-only">Toggle Coordinates</span></Button
+						>
+						<Button variant="outlined" icon="rotate" onClick={() => flipBoardRotation()}
+							><span class="sr-only">Rotate board</span></Button
+						>
+					</div>
+				</div>
+
+				<MoveHistory
+					class="min-h-0 flex-1"
+					moves={gameView.moves}
+					appliedMoveCount={gameView.appliedMoveCount}
+				/>
+				<FenInput
+					class="max-w-full"
+					value={currentFenStr}
+					disabled={isAutoPlayingMove || !!currentOpening || canUndo}
+					onChange={loadGameFromFen}
+				/>
+			</div>
+
+			<div class="flex flex-col gap-2">
+				{#if currentOpening != null && openingGameFinished}
+					<Alert variant="success">Opening complete: {currentOpening.name}.</Alert>
+				{:else if alert}
+					<Alert variant={alert.type}>{alert.text}</Alert>
+				{/if}
+
+				<Button variant="danger" icon="restart" onClick={restartOpening} disabled={!canRestart}
+					>Restart</Button
+				>
+
+				<div class="grid grid-cols-2 gap-2">
+					<Button onClick={undoGameMove} icon="undo" disabled={!canUndo}>Undo</Button>
+					<Button class="flex-row-reverse" icon="redo" onClick={redoGameMove} disabled={!canRedo}>
+						Redo
+					</Button>
+				</div>
+			</div>
+		</div>
 	{:else if view === 'editor'}
 		<Editor
 			opening={currentOpening ?? openings[0]}
 			onError={(error) => (alert = errorAlert(error))}
 		>
 			{#snippet controls()}
-				<Button onClick={() => setView('board')}>Switch to Board</Button>
+				<Button icon="arrow-left" onClick={() => setView('board')}>Board</Button>
 			{/snippet}
 			{#if alert}
 				<Alert variant={alert.type}>{alert.text}</Alert>
 			{/if}
 		</Editor>
-	{/if}
-
-	{#if view === 'board'}
-		<div class="flex w-48 shrink-0 flex-col justify-center gap-2 self-start">
-			<Button onClick={() => setView('editor')}>Switch to Editor</Button>
-			<div
-				class={cn('h-10 content-center rounded text-center text-base font-medium', {
-					'bg-white text-black ': board.turnColor === PieceColor.WHITE,
-					'bg-black text-white': board.turnColor === PieceColor.BLACK,
-				})}
-			>
-				{board.turnColor === PieceColor.WHITE ? 'White' : 'Black'}'s turn
-			</div>
-			<Button onClick={() => (isCoordsInside = !isCoordsInside)}>Coordinates</Button>
-			<Button onClick={() => flipBoardRotation()}>Rotate</Button>
-			<OpeningSelector
-				{openings}
-				selectedId={currentOpening?.id ?? null}
-				disabled={isAutoPlayingMove}
-				onSelected={selectOpening}
-			/>
-			<Button onClick={restartOpening} disabled={!canRestart}>Restart</Button>
-			<div class="grid grid-cols-2 gap-2">
-				<Button onClick={undoGameMove} disabled={!canUndo}>Undo</Button>
-				<Button onClick={redoGameMove} disabled={!canRedo}>Redo</Button>
-			</div>
-			<MoveHistory moves={gameView.moves} appliedMoveCount={gameView.appliedMoveCount} />
-			{#if alert}
-				<Alert variant={alert.type}>{alert.text}</Alert>
-			{/if}
-		</div>
 	{/if}
 </main>

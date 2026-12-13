@@ -417,7 +417,7 @@
 		onwheel={input.handleWheel}
 		oncontextmenu={(event) => event.preventDefault()}
 	></canvas>
-	<div class="absolute top-4 right-4 flex w-48 max-w-[calc(100%-2rem)] flex-col gap-2">
+	<div class="absolute top-4 right-4 flex w-60 max-w-[calc(100%-2rem)] flex-col gap-2">
 		{@render controls?.()}
 		<div class="rounded border border-teal-500 bg-teal-950 p-3 text-emerald-50">
 			<Slider

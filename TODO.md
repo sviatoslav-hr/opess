@@ -6,8 +6,9 @@
 - [ ] Let players choose a queen, rook, bishop, or knight on pawn promotion, including captures, for both click and drag moves. _small_
 - [ ] Autoscroll history to the bottom after a new move (when there is a scroll) _small_
 - [ ] Stylize history scrollbar _small_
+- [ ] Add "hints", when you press the hint button the piece to move is highlighted _small_
+- [ ] FIXME: during automoves from opponent buttons on the sidebar toggle disabled state, which is annoying _small_
 - [ ] Improve colors for the board _medium_ **UI**
-- [ ] Improve buttons layout on the board _medium_ **UI**
 - [ ] Show taken pieces and score (piece difference) _medium_
 - [ ] Add sounds for moves, captures, checks and checkmate _medium_
 - [ ] Add arrow drawing for moves _medium_
