@@ -259,14 +259,14 @@
 	<title>{title}</title>
 </svelte:head>
 
-<main class="board-layout h-dvh p-4">
+<main class="board-layout h-dvh">
 	{#if view === 'board'}
 		<Board
 			{board}
 			rotation={boardRotation}
 			onMove={movePiece}
 			{autoMove}
-			class="min-w-0 [grid-area:board]"
+			class="board-section min-w-0 [grid-area:board] portrait:max-md:-mx-(--layout-padding)"
 			coordinates={isCoordsInside ? 'inside' : 'outside'}
 		/>
 
@@ -363,6 +363,8 @@
 
 <style lang="postcss">
 	.board-layout {
+		--layout-padding: 1rem;
+		padding: var(--layout-padding);
 		display: grid;
 		grid-template-areas:
 			'board switch'
@@ -388,7 +390,7 @@
 			grid-template-columns: minmax(0, 1fr) 11.75rem 3rem;
 			grid-template-rows: auto auto minmax(3rem, 1fr) auto auto;
 			gap: 0.25rem;
-			padding: 0.5rem;
+			--layout-padding: 0.5rem;
 		}
 	}
 
@@ -422,7 +424,7 @@
 		.board-layout {
 			grid-template-rows: auto auto 3rem auto minmax(0, 1fr) auto auto;
 			gap: 0.25rem;
-			padding: 0.5rem;
+			--layout-padding: 0.5rem;
 		}
 	}
 
