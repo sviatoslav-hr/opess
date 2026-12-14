@@ -5,7 +5,42 @@
 }
 
 @theme {
-	--color-transparent: transparent;
 	--spacing-border: 2px;
 	--radius: 4px;
+
+	/* Sea glass */
+	--color-background: #122225;
+	--color-foreground: #e3f0ef;
+	--color-muted: #a8bfbd;
+	--color-control: #213b3d;
+	--color-active: #365f62;
+	--color-outline: #507e7f;
+	--color-divider: #38595b;
+	--color-focus: #97ffe6;
+
+	--color-board-light: #7fa9a6;
+	--color-board-dark: #355f60;
+	--color-side-white: #fff;
+	--color-side-black: #000;
+	--color-move: #f3d291b3;
+	--color-legal: var(--color-focus);
+	--color-invalid: #ff997d;
+
+	--color-danger: #422d32;
+	--color-danger-hover: #653d44;
+	--color-danger-border: #915e62;
+	--color-danger-text: #f6c6c7;
+	--color-info: #203946;
+	--color-info-border: #608aa1;
+	--color-info-text: #d1eaf7;
+	--color-success: #1c3b33;
+	--color-success-border: #558d78;
+	--color-success-text: #c3f1dc;
+}
+
+/* Canvas colors are read at runtime, without matching utility classes. */
+@theme static {
+	--color-editor-white: var(--color-foreground);
+	--color-editor-black: #091315;
+	--color-editor-highlight: var(--color-move);
 }

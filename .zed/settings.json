@@ -6,6 +6,9 @@
 	"hard_tabs": true,
 	"tab_size": 4,
 	"languages": {
+		"CSS": {
+			"language_servers": ["tailwindcss-intellisense-css", "!vscode-css-language-server", "..."]
+		},
 		"Svelte": {
 			"formatter": "prettier"
 		},

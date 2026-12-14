@@ -49,7 +49,7 @@
 
 <div
 	class={cn(
-		'@container-size flex min-h-0 min-w-0 flex-col rounded border-(length:--spacing-border) border-teal-700 px-3 py-1',
+		'@container-size flex min-h-0 min-w-0 flex-col rounded border-(length:--spacing-border) border-divider px-3 py-1',
 		classInput
 	)}
 >
@@ -70,7 +70,7 @@
 						data-move={row.whiteMove?.index}
 						class={cn('content-center px-2 py-1 font-mono', {
 							'opacity-40': row.whiteMove && row.whiteMove.index >= appliedMoveCount,
-							'rounded bg-teal-800': row.whiteMove && row.whiteMove.index === appliedMoveCount - 1,
+							'rounded bg-active': row.whiteMove && row.whiteMove.index === appliedMoveCount - 1,
 						})}
 						title={row.whiteMove && row.whiteMove.index >= appliedMoveCount
 							? 'Undone move'
@@ -82,7 +82,7 @@
 						data-move={row.blackMove?.index}
 						class={cn('content-center px-2 py-1 font-mono', {
 							'opacity-40': row.blackMove && row.blackMove.index >= appliedMoveCount,
-							'rounded bg-teal-800': row.blackMove && row.blackMove.index === appliedMoveCount - 1,
+							'rounded bg-active': row.blackMove && row.blackMove.index === appliedMoveCount - 1,
 						})}
 						title={row.blackMove && row.blackMove.index >= appliedMoveCount
 							? 'Undone move'

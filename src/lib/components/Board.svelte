@@ -200,7 +200,7 @@
 			'[--rank-label-width:--spacing(9)]': coordinates === 'outside',
 			'[--file-label-height:--spacing(9)]': coordinates === 'outside',
 			'[--piece-line-height:--spacing(9)]': showPieceLines,
-			'border border-red-500': showDebugBorders,
+			'border border-invalid': showDebugBorders,
 		},
 		classInput
 	)}
@@ -215,7 +215,7 @@
 	>
 		{#each RANK_CHARS as rank, rowIndex}
 			<div
-				class={cn('flex h-1/8 w-full bg-teal-900', { 'flex-row-reverse': !whiteRotation })}
+				class={cn('flex h-1/8 w-full bg-board-dark', { 'flex-row-reverse': !whiteRotation })}
 				bind:clientHeight={tileSizePx}
 			>
 				{#each FILE_CHARS as fileChar, fileIndex}
@@ -248,9 +248,9 @@
 
 					<div
 						class={cn(
-							'group/square relative flex h-full w-1/8 items-center justify-center border-teal-500',
+							'group/square relative flex h-full w-1/8 items-center justify-center border-outline',
 							{
-								'bg-teal-500': isWhiteSquare,
+								'bg-board-light': isWhiteSquare,
 								'border-t-(length:--spacing-border)': rank === (whiteRotation ? '8' : '1'),
 								'border-b-(length:--spacing-border)': rank === (whiteRotation ? '1' : '8'),
 								'border-r-(length:--spacing-border)': fileChar === (whiteRotation ? 'h' : 'a'),
@@ -270,11 +270,11 @@
 							class={cn(
 								'pointer-events-none absolute top-1/2 left-1/2 h-[calc(100%-8px)] w-[calc(100%-8px)] -translate-1/2 border-[0.5cqw] border-transparent transition-colors',
 								{
-									'border-sky-600/50':
+									'border-move':
 										(isLastMoveSquare && !autoMove && !pressHappened) || isDraggedFrom || isPressed,
-									'border-orange-600/50': isDraggedOver && !isValidMoveDest,
-									'border-green-600/95': isDraggedOver && isValidMoveDest,
-									'border-green-600/50 group-hover/square:border-green-600/95':
+									'border-invalid': isDraggedOver && !isValidMoveDest,
+									'border-legal bg-legal/25': isDraggedOver && isValidMoveDest,
+									'border-legal group-hover/square:bg-legal/25':
 										!isDraggedOver && isValidMoveDest,
 								}
 							)}
@@ -282,8 +282,8 @@
 						{#if coordinates === 'inside' && ((whiteRotation && fileChar === 'a') || (!whiteRotation && fileChar === 'h'))}
 							<div
 								class={cn('absolute top-0 left-1 z-10 text-[2.5cqh] font-semibold', {
-									'text-teal-900': isWhiteSquare,
-									'text-teal-500': !isWhiteSquare,
+									'text-board-dark': isWhiteSquare,
+									'text-board-light': !isWhiteSquare,
 								})}
 							>
 								{rank}
@@ -292,8 +292,8 @@
 						{#if coordinates === 'inside' && ((whiteRotation && rank === '1') || (!whiteRotation && rank === '8'))}
 							<div
 								class={cn('absolute right-1 bottom-0 z-10 text-base text-[2.5cqh] font-semibold', {
-									'text-teal-900': isWhiteSquare,
-									'text-teal-500': !isWhiteSquare,
+									'text-board-dark': isWhiteSquare,
+									'text-board-light': !isWhiteSquare,
 								})}
 							>
 								{fileChar}
@@ -329,10 +329,10 @@
 		{#if coordinates === 'outside'}
 			<div
 				class={cn(
-					'absolute top-0 -left-(--rank-label-width) flex h-full w-(--rank-label-width) items-center justify-around  text-[2.5cqh] font-semibold text-teal-500',
+					'absolute top-0 -left-(--rank-label-width) flex h-full w-(--rank-label-width) items-center justify-around text-[2.5cqh] font-semibold text-board-light',
 					whiteRotation ? 'flex-col-reverse' : 'flex-col',
 					{
-						'border border-blue-500': showDebugBorders,
+						'border border-info-border': showDebugBorders,
 					}
 				)}
 			>
@@ -342,8 +342,8 @@
 			</div>
 			<div
 				class={cn(
-					'absolute right-0 -bottom-(--file-label-height) flex h-(--file-label-height) w-full items-center justify-center text-base text-[2.5cqh] font-semibold text-teal-500',
-					{ 'flex-row-reverse': !whiteRotation, 'border border-blue-500': showDebugBorders }
+					'absolute right-0 -bottom-(--file-label-height) flex h-(--file-label-height) w-full items-center justify-center text-base text-[2.5cqh] font-semibold text-board-light',
+					{ 'flex-row-reverse': !whiteRotation, 'border border-info-border': showDebugBorders }
 				)}
 			>
 				{#each FILE_CHARS as col}
@@ -355,7 +355,7 @@
 		{#if showPieceLines}
 			<ScoreLine
 				class={cn('absolute left-0 h-(--piece-line-height) w-full', {
-					'border border-green-500': showDebugBorders,
+					'border border-legal': showDebugBorders,
 					'-top-(--piece-line-height)': whiteRotation,
 					'-bottom-[calc(var(--piece-line-height,0px)+var(--file-label-height,0px))]':
 						!whiteRotation,
@@ -365,7 +365,7 @@
 			/>
 			<ScoreLine
 				class={cn('absolute left-0 h-(--piece-line-height) w-full', {
-					'border border-green-500': showDebugBorders,
+					'border border-legal': showDebugBorders,
 					'-bottom-[calc(var(--piece-line-height,0px)+var(--file-label-height,0px))]':
 						whiteRotation,
 					'-top-(--piece-line-height)': !whiteRotation,

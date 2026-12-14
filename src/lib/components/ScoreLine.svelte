@@ -22,16 +22,16 @@
 
 <div
 	class={cn(
-		'@container-size flex h-10 flex-row items-center bg-teal-800 px-1 transition-opacity',
+		'@container-size flex h-10 flex-row items-center bg-active px-1 transition-opacity',
 		{ 'opacity-0': !scoreVisible },
 		className
 	)}
 >
 	<div
 		class={cn('inline-flex shrink-0 items-center', {
-			'bg-white font-bold text-black': color === PieceColor.WHITE,
+			'bg-side-white font-bold text-side-black': color === PieceColor.WHITE,
 			// NOTE: Use semibold for white because for some reason it looks bigger for black.
-			'bg-black font-semibold text-white': color === PieceColor.BLACK,
+			'bg-side-black font-semibold text-side-white': color === PieceColor.BLACK,
 		})}
 	>
 		<span

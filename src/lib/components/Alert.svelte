@@ -11,9 +11,9 @@
 	const alertVariants = cva('rounded-md border px-3 py-2 text-sm wrap-break-word', {
 		variants: {
 			variant: {
-				info: 'border-blue-700 bg-blue-950/40 text-blue-100',
-				success: 'border-emerald-700 bg-emerald-950/40 text-emerald-100',
-				error: 'border-red-700 bg-red-950/40 text-red-100',
+				info: 'border-info-border bg-info text-info-text',
+				success: 'border-success-border bg-success text-success-text',
+				error: 'border-danger-border bg-danger text-danger-text',
 			},
 		},
 		defaultVariants: {

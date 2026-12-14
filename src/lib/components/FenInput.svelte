@@ -40,7 +40,7 @@
 	aria-invalid={!isValid}
 	class={cn(
 		'max-w-50 resize-none rounded border-(length:--spacing-border) px-3 py-2 outline-0',
-		isValid ? 'border-teal-700' : 'border-red-500',
+		isValid ? 'border-divider' : 'border-invalid',
 		disabled && 'cursor-not-allowed opacity-60',
 		className
 	)}

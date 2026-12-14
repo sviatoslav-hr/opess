@@ -31,11 +31,11 @@
 	class={cn(
 		'inline-flex content-center items-center justify-center gap-2 rounded border-(length:--spacing-border) px-3 py-2 text-base font-medium transition-colors hover:cursor-pointer disabled:opacity-50 disabled:hover:cursor-not-allowed',
 		{
-			'border-teal-500 bg-teal-900 not-disabled:hover:bg-teal-800': variant === 'default',
-			'border-teal-500 bg-transparent not-disabled:hover:bg-teal-800': variant === 'outlined',
-			'border-transparent bg-transparent not-disabled:hover:border-teal-500 not-disabled:hover:bg-teal-800':
+			'border-outline bg-control not-disabled:hover:bg-active': variant === 'default',
+			'border-outline bg-transparent not-disabled:hover:bg-active': variant === 'outlined',
+			'border-transparent bg-transparent not-disabled:hover:border-outline not-disabled:hover:bg-active':
 				variant === 'transparent',
-			'border-red-500/50 bg-red-900/50 text-red-200 not-disabled:hover:bg-red-700/50':
+			'border-danger-border bg-danger text-danger-text not-disabled:hover:bg-danger-hover':
 				variant === 'danger',
 		},
 		classInput

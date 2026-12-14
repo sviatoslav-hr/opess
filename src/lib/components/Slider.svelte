@@ -48,7 +48,7 @@
 		{disabled}
 		bind:value
 		aria-valuetext={valueText}
-		class="h-10 w-full cursor-pointer rounded accent-teal-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500 disabled:cursor-not-allowed"
+		class="h-10 w-full cursor-pointer rounded accent-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed"
 		oninput={(event) => onInput?.(event.currentTarget.valueAsNumber, event)}
 	/>
 </div>

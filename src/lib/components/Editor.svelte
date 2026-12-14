@@ -16,11 +16,9 @@
 	type Vector = { x: number; y: number };
 	type OpeningBox = {
 		rect: Rect;
-		bgColor: string;
 		bounds: Rect;
 		anchor: Vector;
 		text: string;
-		fgColor: string;
 		textPosition: Vector;
 		children?: OpeningBox[];
 		subtreeWidth: number;
@@ -44,9 +42,19 @@
 	const PADDING: Vector = { x: 2, y: 12 };
 	const PADDING_TEXT: Vector = { x: 10, y: 10 };
 	const MOVE_SIZE = { width: 80, height: 40 };
-	const COLOR_WHITE = '#f0f0f0'; //'#00bba7';
-	const COLOR_BLACK = '#0f0f0f'; //'#022f2e';
-	const COLOR_HIGHLIGHT = '#ff5050';
+	let colors: ReturnType<typeof readColors>;
+
+	function readColors(element: HTMLCanvasElement) {
+		const style = getComputedStyle(element);
+		const color = (name: string) => style.getPropertyValue(name).trim();
+		return {
+			background: color('--color-background'),
+			white: color('--color-editor-white'),
+			black: color('--color-editor-black'),
+			highlight: color('--color-editor-highlight'),
+			debug: color('--color-focus'),
+		};
+	}
 
 	const MIN_SCALE = 0.1;
 	const MAX_SCALE = 3;
@@ -72,6 +80,7 @@
 		}
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return;
+		colors = readColors(canvas);
 		renderer = new Renderer2d(ctx);
 		animationFrame = window.requestAnimationFrame(tick);
 		return () => window.cancelAnimationFrame(animationFrame);
@@ -147,7 +156,7 @@
 		if (!r) return;
 
 		r.setFont(mainFont);
-		r.fillScreen('#123838');
+		r.fillScreen(colors.background);
 		r.beginCameraMode(camera);
 		drawOpeningTree(r);
 		if (interactingBox) {
@@ -170,27 +179,20 @@
 		let y = 20;
 		const x = 10;
 		const pad = 20;
-		r.drawText(text, { x, y: (y += pad) }, '#00ff00');
-		r.drawText(`Zoom=${camera.scale}`, { x, y: (y += pad) }, '#00ff00');
+		r.drawText(text, { x, y: (y += pad) }, colors.debug);
+		r.drawText(`Zoom=${camera.scale}`, { x, y: (y += pad) }, colors.debug);
 		const worldMouseX = camera.toWorldX(input.getMouseX());
 		const worldMouseY = camera.toWorldY(input.getMouseY());
 		r.drawText(
 			`World: (${worldMouseX.toFixed(2)}, ${worldMouseY.toFixed(2)})`,
 			{ x, y: (y += pad) },
-			'#00ff00'
+			colors.debug
 		);
 	}
 
 	function buildMoveBoxes(...nodes: PGNMoveNode[]): OpeningBox[] {
-		const playerBgColor = opening.color === PieceColor.WHITE ? COLOR_WHITE : COLOR_BLACK;
-		const playerTextColor = opening.color === PieceColor.WHITE ? COLOR_BLACK : COLOR_WHITE;
-		const enemyBgColor = opening.color === PieceColor.WHITE ? COLOR_BLACK : COLOR_WHITE;
-		const enemyTextColor = opening.color === PieceColor.WHITE ? COLOR_WHITE : COLOR_BLACK;
 		const boxes: OpeningBox[] = [];
 		for (const node of nodes) {
-			const moveColor = PieceId.colorOf(node.move.movedPiece);
-			const bgColor = moveColor === opening.color ? playerBgColor : enemyBgColor;
-			const fgColor = moveColor === opening.color ? playerTextColor : enemyTextColor;
 			const box: OpeningBox = {
 				rect: { x: 0, y: 0, width: MOVE_SIZE.width, height: MOVE_SIZE.height },
 				bounds: { x: 0, y: 0, width: MOVE_SIZE.width, height: MOVE_SIZE.height },
@@ -198,8 +200,6 @@
 				text: `${node.fullMoveNumber}. ${node.algebraic}`,
 				textPosition: { x: 0, y: 0 },
 				subtreeWidth: 0,
-				bgColor,
-				fgColor,
 				node: node,
 				highlighted: false,
 				expanded: true,
@@ -259,8 +259,8 @@
 
 	function drawOpeningTree(r: Renderer2d) {
 		{
-			const bgColor = opening.color === PieceColor.WHITE ? COLOR_WHITE : COLOR_BLACK;
-			const textColor = opening.color === PieceColor.WHITE ? COLOR_BLACK : COLOR_WHITE;
+			const bgColor = opening.color === PieceColor.WHITE ? colors.white : colors.black;
+			const textColor = opening.color === PieceColor.WHITE ? colors.black : colors.white;
 			const textMetrics = r.measureText(opening.name);
 			const width = textMetrics.width + PADDING_TEXT.x * 2;
 			const height = r.font.size + PADDING_TEXT.x * 2;
@@ -285,16 +285,15 @@
 
 	function drawBoxes(r: Renderer2d, boxes: OpeningBox[]) {
 		for (const box of boxes) {
-			let bgColor = box.bgColor;
-			if (box === interactingBox) {
-				bgColor = COLOR_HIGHLIGHT;
-			}
-			r.drawRect(box.rect, bgColor);
+			const white = PieceId.isWhite(box.node.move.movedPiece);
+			const bgColor = white ? colors.white : colors.black;
+			const textColor = white || box === interactingBox ? colors.black : colors.white;
+			r.drawRect(box.rect, box === interactingBox ? colors.highlight : bgColor);
 			const metrics = r.measureText(box.text);
 			const textX = box.rect.x + box.rect.width / 2 - metrics.width / 2;
 			const textY = box.rect.y + box.rect.height / 2 + metrics.actualBoundingBoxAscent / 2;
-			r.drawText(box.text, { x: textX, y: textY }, box.fgColor);
-			r.drawLine(box.anchor, { x: box.rect.x + box.rect.width / 2, y: box.rect.y }, COLOR_WHITE);
+			r.drawText(box.text, { x: textX, y: textY }, textColor);
+			r.drawLine(box.anchor, { x: box.rect.x + box.rect.width / 2, y: box.rect.y }, colors.white);
 			if (box.children) {
 				drawBoxes(r, box.children);
 			}
@@ -311,14 +310,14 @@
 			width: metrics.width + PADDING_TEXT.x * 2,
 			height: metrics.actualBoundingBoxAscent + PADDING_TEXT.y * 2,
 		};
-		r.drawRect(hintRect, COLOR_BLACK);
+		r.drawRect(hintRect, colors.black);
 		r.drawText(
 			hintText,
 			{
 				x: hintRect.x + PADDING_TEXT.x,
 				y: hintRect.y + hintRect.height / 2 + metrics.actualBoundingBoxAscent / 2,
 			},
-			COLOR_WHITE
+			colors.white
 		);
 	}
 
@@ -403,7 +402,7 @@
 />
 
 <div
-	class={cn('fixed inset-0 bg-[#121818]', {
+	class={cn('fixed inset-0 bg-background', {
 		'cursor-grabbing': cursor === 'grabbing',
 		'cursor-pointer': cursor === 'pointer',
 	})}
@@ -419,7 +418,7 @@
 	></canvas>
 	<div class="absolute top-4 right-4 flex w-60 max-w-[calc(100%-2rem)] flex-col gap-2">
 		{@render controls?.()}
-		<div class="rounded border border-teal-500 bg-teal-950 p-3 text-emerald-50">
+		<div class="rounded border border-outline bg-background p-3 text-foreground">
 			<Slider
 				id="editor-scale"
 				label="Scale"

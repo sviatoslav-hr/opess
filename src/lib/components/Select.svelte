@@ -52,7 +52,7 @@
 
 <div class={cn('flex w-full flex-col gap-1.5', className)}>
 	{#if label}
-		<label for={id} class={cn('text-sm font-medium text-gray-800', labelClass)}>
+		<label for={id} class={cn('text-foreground text-sm font-medium', labelClass)}>
 			{label}
 		</label>
 	{/if}
@@ -67,10 +67,10 @@
 			aria-invalid={Boolean(error)}
 			aria-describedby={id && (error ? `${id}-error` : helpText ? `${id}-help` : undefined)}
 			class={cn(
-				'w-full appearance-none rounded border-(length:--spacing-border) bg-teal-900 px-3 py-2 pr-8 text-base font-medium text-ellipsis transition-colors outline-none',
-				'focus:bg-teal-800',
-				error ? 'border-red-500 focus:border-red-500' : 'border-teal-500 focus:border-teal-600',
-				disabled && 'cursor-not-allowed border-teal-700 bg-teal-950 text-emerald-50/60',
+				'bg-control w-full appearance-none rounded border-(length:--spacing-border) px-3 py-2 pr-8 text-base font-medium text-ellipsis transition-colors outline-none',
+				'focus:bg-active',
+				error ? 'border-invalid' : 'border-outline focus:border-focus',
+				disabled && 'border-divider bg-background text-foreground/60 cursor-not-allowed',
 				selectClass
 			)}
 			onchange={handleChange}
@@ -78,7 +78,7 @@
 		>
 			{#if placeholder}
 				<option
-					class="w-full text-base font-medium disabled:text-emerald-50/50"
+					class="disabled:text-foreground/50 w-full text-base font-medium"
 					value=""
 					disabled={required}
 				>
@@ -88,7 +88,7 @@
 
 			{#each options as option (option.value)}
 				<option
-					class="w-full text-base font-medium last:rounded-b disabled:text-emerald-50/50"
+					class="disabled:text-foreground/50 w-full text-base font-medium last:rounded-b-sm"
 					value={option.value}
 					disabled={option.disabled}
 				>
@@ -106,9 +106,9 @@
 	</div>
 
 	{#if error}
-		<p id={id ? `${id}-error` : undefined} class={cn('text-xs text-red-600', helpClass)}>{error}</p>
+		<p id={id ? `${id}-error` : undefined} class={cn('text-invalid text-xs', helpClass)}>{error}</p>
 	{:else if helpText}
-		<p id={id ? `${id}-help` : undefined} class={cn('text-xs text-gray-500', helpClass)}>
+		<p id={id ? `${id}-help` : undefined} class={cn('text-muted text-xs', helpClass)}>
 			{helpText}
 		</p>
 	{/if}

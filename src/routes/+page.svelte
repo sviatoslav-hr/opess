@@ -291,8 +291,8 @@
 				class={cn(
 					'turn-section min-h-10 content-center rounded text-center text-base font-medium',
 					{
-						'bg-white text-black ': board.turnColor === PieceColor.WHITE,
-						'bg-black text-white': board.turnColor === PieceColor.BLACK,
+						'bg-side-white text-side-black': board.turnColor === PieceColor.WHITE,
+						'bg-side-black text-side-white': board.turnColor === PieceColor.BLACK,
 					}
 				)}
 			>
@@ -311,18 +311,23 @@
 			</div>
 		</div>
 
-		<MoveHistory
-			class="[grid-area:history]"
-			moves={gameView.moves}
-			appliedMoveCount={gameView.appliedMoveCount}
-		/>
+		<div class="flex min-h-0 flex-col [grid-area:history] portrait:contents">
+			<MoveHistory
+				class="flex-1 [grid-area:history]"
+				moves={gameView.moves}
+				appliedMoveCount={gameView.appliedMoveCount}
+			/>
 
-		<div class="h-15 min-w-0 overflow-y-auto [grid-area:alert]" role="status">
-			{#if currentOpening != null && openingGameFinished}
-				<Alert variant="success">Opening complete: {currentOpening.name}.</Alert>
-			{:else if alert}
-				<Alert variant={alert.type}>{alert.text}</Alert>
-			{/if}
+			<div
+				class="max-h-15 min-w-0 shrink-0 overflow-y-auto [grid-area:alert] portrait:h-15 landscape:not-empty:mt-2"
+				role="status"
+			>
+				{#if currentOpening != null && openingGameFinished}
+					<Alert variant="success">Opening complete: {currentOpening.name}.</Alert>
+				{:else if alert}
+					<Alert variant={alert.type}>{alert.text}</Alert>
+				{/if}
+			</div>
 		</div>
 
 		<Button
@@ -364,11 +369,10 @@
 			'board opening'
 			'board turn'
 			'board history'
-			'board alert'
 			'board restart'
 			'board undo';
 		grid-template-columns: minmax(0, 1fr) 15rem;
-		grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto;
+		grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
 		gap: 0.5rem 1rem;
 	}
 
@@ -379,11 +383,10 @@
 				'board opening switch'
 				'board turn    turn'
 				'board history history'
-				'board alert   alert'
 				'board restart restart'
 				'board undo    undo';
 			grid-template-columns: minmax(0, 1fr) 11.75rem 3rem;
-			grid-template-rows: auto auto minmax(3rem, 1fr) auto auto auto;
+			grid-template-rows: auto auto minmax(3rem, 1fr) auto auto;
 			gap: 0.25rem;
 			padding: 0.5rem;
 		}
