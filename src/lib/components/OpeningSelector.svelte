@@ -3,12 +3,13 @@
 	import Select, { type SelectOption } from './Select.svelte';
 
 	interface Props {
+		class?: string;
 		openings: Opening[];
 		selectedId: string | null;
 		disabled?: boolean;
 		onSelected?: (opening: Opening) => void;
 	}
-	const { openings, selectedId, disabled = false, onSelected }: Props = $props();
+	const { class: classInput, openings, selectedId, disabled = false, onSelected }: Props = $props();
 
 	let options: SelectOption[] = $derived.by(() =>
 		openings.map((opening) => ({
@@ -26,6 +27,7 @@
 </script>
 
 <Select
+	class={classInput}
 	{options}
 	value={selectedId ?? undefined}
 	{disabled}

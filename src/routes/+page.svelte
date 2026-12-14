@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import { PieceColor } from '$lib/chess/basic';
 	import { ChessMove } from '$lib/chess/engine';
-	import { boardToFen, INITIAL_FEN } from '$lib/chess/fen';
+	import { INITIAL_FEN } from '$lib/chess/fen';
 	import { ChessGame } from '$lib/chess/game';
 	import { matchOpeningNextNode, getOpenings, type Opening } from '$lib/chess/openings';
 	import {
@@ -18,7 +18,6 @@
 	import Board, { type AutoMove } from '$lib/components/Board.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Editor from '$lib/components/Editor.svelte';
-	import FenInput from '$lib/components/FenInput.svelte';
 	import MoveHistory from '$lib/components/MoveHistory.svelte';
 	import OpeningSelector from '$lib/components/OpeningSelector.svelte';
 	import { cn, sleep } from '$lib/utils';
@@ -35,10 +34,6 @@
 	let game = getInitialGame(INITIAL_FEN);
 	let gameView = $state.raw(getGameView());
 	let board = $derived(gameView.board);
-	let currentFenStr = $state(INITIAL_FEN);
-	$effect(() => {
-		currentFenStr = boardToFen(board);
-	});
 	let openings = $state.raw(getOpenings());
 	let currentOpening: Opening | null = $state.raw(null);
 	let alert: AlertInfo | null = $state(null);
@@ -106,25 +101,6 @@
 
 	function flipBoardRotation() {
 		boardRotation = boardRotation === 'white' ? 'black' : 'white';
-	}
-
-	function loadGameFromFen(fenStr: string) {
-		if (currentFenStr === fenStr) {
-			console.warn('[onFENChange] Got duplicate FEN change, skipping.');
-			return;
-		}
-		const [nextGame, fenError] = ChessGame.fromFen(fenStr);
-		if (fenError) {
-			console.error('[onFENChange] Failed to load FEN:', fenError);
-			alert = errorAlert(fenError.message);
-			return;
-		}
-		currentFenStr = fenStr;
-		autoMove = null;
-		alert = null;
-		currentOpening = null;
-		game = nextGame;
-		refreshGameView();
 	}
 
 	async function movePiece(movePacked: ChessMove) {
@@ -283,84 +259,87 @@
 	<title>{title}</title>
 </svelte:head>
 
-<main class="flex grow flex-row items-stretch justify-center gap-4 overflow-hidden p-4">
+<main class="board-layout h-dvh p-4">
 	{#if view === 'board'}
 		<Board
 			{board}
 			rotation={boardRotation}
 			onMove={movePiece}
 			{autoMove}
-			class="min-w-0 flex-1"
+			class="min-w-0 [grid-area:board]"
 			coordinates={isCoordsInside ? 'inside' : 'outside'}
 		/>
 
-		<div class="flex w-60 flex-col justify-start gap-2">
-			<div class="flex min-h-0 flex-1 flex-col gap-2">
-				<div class="flex gap-2">
-					<Button class="mt-auto flex-1" icon="edit" onClick={() => setView('editor')}
-						>Editor</Button
-					>
-				</div>
-				<OpeningSelector
-					{openings}
-					selectedId={currentOpening?.id ?? null}
-					disabled={isAutoPlayingMove}
-					onSelected={selectOpening}
-				/>
+		<Button
+			class="[grid-area:switch] portrait:hidden"
+			icon="edit"
+			onClick={() => setView('editor')}
+		>
+			<span class="[@media(height<28rem)]:sr-only">Editor</span>
+		</Button>
 
-				<div class="grid grid-cols-2 gap-2">
-					<div
-						class={cn('h-10 content-center rounded text-center text-base font-medium', {
-							'bg-white text-black ': board.turnColor === PieceColor.WHITE,
-							'bg-black text-white': board.turnColor === PieceColor.BLACK,
-						})}
-					>
-						{board.turnColor === PieceColor.WHITE ? 'White' : 'Black'}'s turn
-					</div>
-					<div class="grid grid-cols-2 gap-2">
-						<Button
-							variant="outlined"
-							icon="coordinates"
-							onClick={() => (isCoordsInside = !isCoordsInside)}
-							><span class="sr-only">Toggle Coordinates</span></Button
-						>
-						<Button variant="outlined" icon="rotate" onClick={() => flipBoardRotation()}
-							><span class="sr-only">Rotate board</span></Button
-						>
-					</div>
-				</div>
+		<OpeningSelector
+			class="min-w-0 [grid-area:opening]"
+			{openings}
+			selectedId={currentOpening?.id ?? null}
+			disabled={isAutoPlayingMove}
+			onSelected={selectOpening}
+		/>
 
-				<MoveHistory
-					class="min-h-0 flex-1"
-					moves={gameView.moves}
-					appliedMoveCount={gameView.appliedMoveCount}
-				/>
-				<FenInput
-					class="max-w-full"
-					value={currentFenStr}
-					disabled={isAutoPlayingMove || !!currentOpening || canUndo}
-					onChange={loadGameFromFen}
-				/>
+		<div class="turn-container grid grid-cols-2 gap-2 [grid-area:turn]">
+			<div
+				class={cn(
+					'turn-section min-h-10 content-center rounded text-center text-base font-medium',
+					{
+						'bg-white text-black ': board.turnColor === PieceColor.WHITE,
+						'bg-black text-white': board.turnColor === PieceColor.BLACK,
+					}
+				)}
+			>
+				{board.turnColor === PieceColor.WHITE ? 'White' : 'Black'}'s turn
 			</div>
-
-			<div class="flex flex-col gap-2">
-				{#if currentOpening != null && openingGameFinished}
-					<Alert variant="success">Opening complete: {currentOpening.name}.</Alert>
-				{:else if alert}
-					<Alert variant={alert.type}>{alert.text}</Alert>
-				{/if}
-
-				<Button variant="danger" icon="restart" onClick={restartOpening} disabled={!canRestart}
-					>Restart</Button
+			<div class="tools-section grid grid-cols-2 gap-2">
+				<Button
+					variant="outlined"
+					icon="coordinates"
+					onClick={() => (isCoordsInside = !isCoordsInside)}
+					><span class="sr-only">Toggle Coordinates</span></Button
 				>
-
-				<div class="grid grid-cols-2 gap-2">
-					<Button onClick={undoGameMove} icon="undo" disabled={!canUndo}>Undo</Button>
-					<Button class="flex-row-reverse" icon="redo" onClick={redoGameMove} disabled={!canRedo}>
-						Redo
-					</Button>
-				</div>
+				<Button variant="outlined" icon="rotate" onClick={() => flipBoardRotation()}>
+					<span class="sr-only">Rotate board</span>
+				</Button>
 			</div>
+		</div>
+
+		<MoveHistory
+			class="[grid-area:history]"
+			moves={gameView.moves}
+			appliedMoveCount={gameView.appliedMoveCount}
+		/>
+
+		<div class="h-15 min-w-0 overflow-y-auto [grid-area:alert]" role="status">
+			{#if currentOpening != null && openingGameFinished}
+				<Alert variant="success">Opening complete: {currentOpening.name}.</Alert>
+			{:else if alert}
+				<Alert variant={alert.type}>{alert.text}</Alert>
+			{/if}
+		</div>
+
+		<Button
+			class="[grid-area:restart]"
+			variant="danger"
+			icon="restart"
+			onClick={restartOpening}
+			disabled={!canRestart}
+		>
+			Restart
+		</Button>
+
+		<div class="grid grid-cols-2 gap-2 [grid-area:undo]">
+			<Button onClick={undoGameMove} icon="undo" disabled={!canUndo}>Undo</Button>
+			<Button class="flex-row-reverse" icon="redo" onClick={redoGameMove} disabled={!canRedo}>
+				Redo
+			</Button>
 		</div>
 	{:else if view === 'editor'}
 		<Editor
@@ -376,3 +355,85 @@
 		</Editor>
 	{/if}
 </main>
+
+<style lang="postcss">
+	.board-layout {
+		display: grid;
+		grid-template-areas:
+			'board switch'
+			'board opening'
+			'board turn'
+			'board history'
+			'board alert'
+			'board restart'
+			'board undo';
+		grid-template-columns: minmax(0, 1fr) 15rem;
+		grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto;
+		gap: 0.5rem 1rem;
+	}
+
+	/* Share the first row on short landscape screens to keep history accessible. */
+	@media (orientation: landscape) and (height < 28rem) {
+		.board-layout {
+			grid-template-areas:
+				'board opening switch'
+				'board turn    turn'
+				'board history history'
+				'board alert   alert'
+				'board restart restart'
+				'board undo    undo';
+			grid-template-columns: minmax(0, 1fr) 11.75rem 3rem;
+			grid-template-rows: auto auto minmax(3rem, 1fr) auto auto auto;
+			gap: 0.25rem;
+			padding: 0.5rem;
+		}
+	}
+
+	@media (orientation: portrait) {
+		.board-layout {
+			grid-template-areas:
+				'opening    opening'
+				'turn       tools'
+				'history    history'
+				'alert      alert'
+				'board      board'
+				'restart    restart'
+				'undo       undo';
+
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			grid-template-rows: auto auto 5rem auto minmax(0, 1fr) auto auto;
+			gap: 0.5rem;
+		}
+		.turn-container {
+			display: contents;
+			grid-area: unset;
+		}
+		.turn-section {
+			grid-area: turn;
+		}
+		.tools-section {
+			grid-area: tools;
+		}
+	}
+	@media (orientation: portrait) and (height < 44rem) {
+		.board-layout {
+			grid-template-rows: auto auto 3rem auto minmax(0, 1fr) auto auto;
+			gap: 0.25rem;
+			padding: 0.5rem;
+		}
+	}
+
+	@media (orientation: portrait) and (width >= 48rem) {
+		.board-layout {
+			grid-template-areas:
+				'opening opening opening turn    turn    tools'
+				'history history history history history history'
+				'alert   alert   alert   alert   alert   alert'
+				'board   board   board   board   board   board'
+				'.       restart restart undo    undo    .';
+
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+			grid-template-rows: auto 5rem auto minmax(0, 1fr) auto;
+		}
+	}
+</style>

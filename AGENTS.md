@@ -31,6 +31,9 @@ Run the narrowest relevant validation first:
 - `pnpm lint` for TypeScript and Svelte diagnostics
 - `pnpm build` for production and static-rendering changes
 
+For UI changes, follow the [responsive layout checks](README.md#checking-responsive-layouts)
+in a browser on desktop, phone, and tablet viewports before committing.
+
 The repository may contain unrelated existing failures. Do not fix or reformat
 unrelated files; report failures that are outside the scope of the change.
 
