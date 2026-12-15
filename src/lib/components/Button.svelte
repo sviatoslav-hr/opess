@@ -6,7 +6,7 @@
 
 	interface Props {
 		type?: 'button' | 'submit' | 'reset';
-		variant?: 'default' | 'outlined' | 'transparent' | 'danger';
+		variant?: 'default' | 'outlined' | 'transparent' | 'danger' | 'success';
 		class?: string;
 		disabled?: boolean;
 		icon?: IconName;
@@ -37,6 +37,8 @@
 				variant === 'transparent',
 			'border-danger-border bg-danger text-danger-text not-disabled:hover:bg-danger-hover':
 				variant === 'danger',
+			'border-success-border bg-success text-success-text not-disabled:hover:bg-success-hover':
+				variant === 'success',
 		},
 		classInput
 	)}

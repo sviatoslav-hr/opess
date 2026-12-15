@@ -38,12 +38,14 @@
 	const toast = getToast();
 	let autoMove: AutoMove | null = $state(null);
 	let isAutoPlayingMove = $state(false);
+	// Completion belongs to the attempt, even while reviewing an earlier turn.
+	let isOpeningComplete = $state(false);
 	let canUndo = $derived(gameView.canUndo && !isAutoPlayingMove);
 	let canRedo = $derived(gameView.canRedo && !isAutoPlayingMove);
 	let canRestart = $derived(
 		currentOpening !== null &&
 			!isAutoPlayingMove &&
-			gameView.moves.some((move) => move.color === currentOpening?.color)
+			(isOpeningComplete || gameView.moves.some((move) => move.color === currentOpening?.color))
 	);
 	const title = page.url.href.includes('localhost') ? 'Opess (dev)' : 'Opess';
 	const view = $derived(
@@ -77,15 +79,14 @@
 			appliedMoveCount: game.board.appliedMoveCount,
 			canUndo: game.canUndo,
 			canRedo: game.canRedo,
-			currentOpeningNode: game.currentOpeningNode,
 		};
 	}
 
 	function refreshGameView(): void {
-		const previousNode = gameView.currentOpeningNode;
 		gameView = getGameView();
-		const node = gameView.currentOpeningNode;
-		if (currentOpening && node && node !== previousNode && countPGNNextMoveVariations(node) === 0) {
+		const node = game.currentOpeningNode;
+		if (currentOpening && !isOpeningComplete && node && countPGNNextMoveVariations(node) === 0) {
+			isOpeningComplete = true;
 			toast.success(`Opening complete: ${currentOpening.name}.`);
 		}
 	}
@@ -104,7 +105,7 @@
 	}
 
 	async function movePiece(movePacked: ChessMove) {
-		if (isAutoPlayingMove) return;
+		if (isAutoPlayingMove || isOpeningComplete) return;
 		const move = ChessMove.unpack(movePacked);
 		toast.dismiss();
 
@@ -151,6 +152,7 @@
 			return;
 		}
 		currentOpening = opening;
+		isOpeningComplete = false;
 		game = nextGame;
 		refreshGameView();
 		boardRotation = PieceColor.toString(opening.color);
@@ -265,6 +267,7 @@
 			{board}
 			rotation={boardRotation}
 			onMove={movePiece}
+			readOnly={isOpeningComplete}
 			{autoMove}
 			class="board-section min-w-0 [grid-area:board] portrait:max-md:-mx-(--layout-padding)"
 			coordinates={isCoordsInside ? 'inside' : 'outside'}
@@ -318,13 +321,13 @@
 		/>
 
 		<Button
-			class="[grid-area:restart]"
-			variant="danger"
-			icon="restart"
+			class={cn('[grid-area:restart]', { 'flex-row-reverse': isOpeningComplete })}
+			variant={isOpeningComplete ? 'success' : 'danger'}
+			icon={isOpeningComplete ? 'play' : 'restart'}
 			onClick={restartOpening}
 			disabled={!canRestart}
 		>
-			Restart
+			{isOpeningComplete ? 'Continue' : 'Restart'}
 		</Button>
 
 		<div class="grid grid-cols-2 gap-2 [grid-area:undo]">

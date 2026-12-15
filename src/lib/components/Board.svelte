@@ -21,6 +21,7 @@
 		board: ChessBoard;
 		coordinates?: Coordinates;
 		showPieceLines?: boolean;
+		readOnly?: boolean;
 		onMove: (move: ChessMove) => void | Promise<void>;
 		autoMove?: AutoMove | null;
 	}
@@ -41,6 +42,7 @@
 		board,
 		coordinates = 'inside',
 		showPieceLines = false,
+		readOnly = false,
 		onMove,
 		autoMove = null,
 	}: Props = $props();
@@ -193,6 +195,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
+	inert={readOnly}
 	style="--board-size: max(0px, min(calc(100cqw - var(--rank-label-width, 0px)), calc(100cqh - 2 * var(--piece-line-height, 0px) - var(--file-label-height, 0px))))"
 	class={cn(
 		'@container-size relative flex items-center justify-center ',

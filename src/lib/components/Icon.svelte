@@ -22,6 +22,8 @@
 		<path d="M21 7v6h-6" /><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7" />
 	{:else if name === 'restart'}
 		<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" />
+	{:else if name === 'play'}
+		<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
 	{:else if name === 'rotate'}
 		<path d="m2 8 3-3 3 3" />
 		<path d="M14 19H7a2 2 0 0 1-2-2V5" />
