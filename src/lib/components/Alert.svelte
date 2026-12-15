@@ -8,18 +8,21 @@
 		type: AlertVariant;
 		text: string;
 	}
-	const alertVariants = cva('rounded-md border px-3 py-2 text-sm wrap-break-word', {
-		variants: {
-			variant: {
-				info: 'border-info-border bg-info text-info-text',
-				success: 'border-success-border bg-success text-success-text',
-				error: 'border-danger-border bg-danger text-danger-text',
+	const alertVariants = cva(
+		'rounded-md border-(length:--spacing-border) px-3 py-2 text-base wrap-break-word',
+		{
+			variants: {
+				variant: {
+					info: 'border-info-border bg-info text-info-text',
+					success: 'border-success-border bg-success text-success-text',
+					error: 'border-danger-border bg-danger text-danger-text',
+				},
 			},
-		},
-		defaultVariants: {
-			variant: 'info',
-		},
-	});
+			defaultVariants: {
+				variant: 'info',
+			},
+		}
+	);
 
 	interface Props {
 		class?: string;

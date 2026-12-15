@@ -13,13 +13,12 @@
 		type PGNMoveNode,
 	} from '$lib/chess/pgn';
 	import { PieceId } from '$lib/chess/piece';
-	import { errorAlert } from '$lib/components/Alert';
-	import Alert, { type AlertInfo } from '$lib/components/Alert.svelte';
 	import Board, { type AutoMove } from '$lib/components/Board.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Editor from '$lib/components/Editor.svelte';
 	import MoveHistory from '$lib/components/MoveHistory.svelte';
 	import OpeningSelector from '$lib/components/OpeningSelector.svelte';
+	import { getToast } from '$lib/components/ToastController.svelte';
 	import { cn, sleep } from '$lib/utils';
 	import { onMount } from 'svelte';
 
@@ -36,7 +35,7 @@
 	let board = $derived(gameView.board);
 	let openings = $state.raw(getOpenings());
 	let currentOpening: Opening | null = $state.raw(null);
-	let alert: AlertInfo | null = $state(null);
+	const toast = getToast();
 	let autoMove: AutoMove | null = $state(null);
 	let isAutoPlayingMove = $state(false);
 	let canUndo = $derived(gameView.canUndo && !isAutoPlayingMove);
@@ -45,10 +44,6 @@
 		currentOpening !== null &&
 			!isAutoPlayingMove &&
 			gameView.moves.some((move) => move.color === currentOpening?.color)
-	);
-	let openingGameFinished = $derived(
-		gameView.currentOpeningNode !== null &&
-			countPGNNextMoveVariations(gameView.currentOpeningNode) === 0
 	);
 	const title = page.url.href.includes('localhost') ? 'Opess (dev)' : 'Opess';
 	const view = $derived(
@@ -62,7 +57,7 @@
 		if (opening) {
 			selectOpening(opening);
 		} else if (openingId) {
-			console.error('Uknown opening id: ' + openingId);
+			toast.error('Unknown opening.');
 		}
 	});
 
@@ -87,7 +82,12 @@
 	}
 
 	function refreshGameView(): void {
+		const previousNode = gameView.currentOpeningNode;
 		gameView = getGameView();
+		const node = gameView.currentOpeningNode;
+		if (currentOpening && node && node !== previousNode && countPGNNextMoveVariations(node) === 0) {
+			toast.success(`Opening complete: ${currentOpening.name}.`);
+		}
 	}
 
 	function parseView(value: string | null): View {
@@ -95,7 +95,7 @@
 	}
 
 	async function setView(nextView: View): Promise<void> {
-		alert = null;
+		toast.dismiss();
 		await saveUrlParam(VIEW_URL_KEY, nextView);
 	}
 
@@ -106,11 +106,11 @@
 	async function movePiece(movePacked: ChessMove) {
 		if (isAutoPlayingMove) return;
 		const move = ChessMove.unpack(movePacked);
-		alert = null;
+		toast.dismiss();
 
 		if (currentOpening) {
 			if (PieceId.colorOf(move.movedPiece) !== currentOpening.color) {
-				alert = errorAlert(
+				toast.error(
 					`You are playing ${PieceColor.toString(currentOpening.color)} in ${currentOpening.name}.`
 				);
 				return;
@@ -121,11 +121,11 @@
 				move
 			);
 			if (!nextNode) {
-				alert = errorAlert(errorMessage ?? 'Move does not match the selected opening.');
+				toast.error(errorMessage ?? 'Move does not match the selected opening.');
 				return;
 			}
 			if (!game.playMove(movePacked)) {
-				alert = errorAlert('Failed to apply the move.');
+				toast.error('Failed to apply the move.');
 				return;
 			}
 			refreshGameView();
@@ -136,7 +136,7 @@
 		}
 
 		if (!game.playMove(movePacked)) {
-			alert = errorAlert('Failed to apply the move.');
+			toast.error('Failed to apply the move.');
 			return;
 		}
 		game.completeTurn();
@@ -147,7 +147,7 @@
 		if (isAutoPlayingMove) return;
 		const [nextGame, fenError] = ChessGame.fromFen(opening.fen, opening);
 		if (fenError) {
-			alert = errorAlert(`Failed to load opening: ${fenError.message}`);
+			toast.error(`Failed to load opening: ${fenError.message}`);
 			return;
 		}
 		currentOpening = opening;
@@ -155,7 +155,7 @@
 		refreshGameView();
 		boardRotation = PieceColor.toString(opening.color);
 		autoMove = null;
-		alert = null;
+		toast.dismiss();
 		await saveUrlParam(OPENING_URL_KEY, opening.id);
 		await autoPlayOpeningOpponentMove(opening, null);
 		game.finishSetup();
@@ -194,7 +194,7 @@
 				const nextMove = opponentMoves[Math.floor(Math.random() * opponentMoves.length)];
 				const [nextNode, errorMessage] = matchOpeningNextNode(opening, node, nextMove);
 				if (!nextNode) {
-					console.error('Failed to find next opening node:', errorMessage);
+					toast.error(errorMessage ?? 'Failed to find the next opening move.');
 					break;
 				}
 				autoMove = {
@@ -207,7 +207,7 @@
 				//       Or even simpler - pass in a piece color to animate moves for.
 				await sleep(AUTO_MOVE_DURATION_MS);
 				if (!game.playMove(ChessMove.pack(nextMove))) {
-					alert = errorAlert('Failed to apply an opening move.');
+					toast.error('Failed to apply an opening move.');
 					break;
 				}
 				autoMove = null;
@@ -227,21 +227,21 @@
 		refreshGameView();
 		autoMove = null;
 		if (!didUndo) {
-			alert = errorAlert('Failed to undo the recorded moves.');
+			toast.error('Failed to undo the recorded moves.');
 			return;
 		}
-		alert = null;
+		toast.dismiss();
 	}
 
 	function redoGameMove(): void {
 		if (!canRedo) return;
 		if (!game.redo()) {
-			alert = errorAlert('Failed to redo the recorded moves.');
+			toast.error('Failed to redo the recorded moves.');
 			return;
 		}
+		toast.dismiss();
 		refreshGameView();
 		autoMove = null;
-		alert = null;
 	}
 
 	async function saveUrlParam(key: string, value: string): Promise<void> {
@@ -311,24 +311,11 @@
 			</div>
 		</div>
 
-		<div class="flex min-h-0 flex-col [grid-area:history] portrait:contents">
-			<MoveHistory
-				class="flex-1 [grid-area:history]"
-				moves={gameView.moves}
-				appliedMoveCount={gameView.appliedMoveCount}
-			/>
-
-			<div
-				class="max-h-15 min-w-0 shrink-0 overflow-y-auto [grid-area:alert] portrait:h-15 landscape:not-empty:mt-2"
-				role="status"
-			>
-				{#if currentOpening != null && openingGameFinished}
-					<Alert variant="success">Opening complete: {currentOpening.name}.</Alert>
-				{:else if alert}
-					<Alert variant={alert.type}>{alert.text}</Alert>
-				{/if}
-			</div>
-		</div>
+		<MoveHistory
+			class="[grid-area:history]"
+			moves={gameView.moves}
+			appliedMoveCount={gameView.appliedMoveCount}
+		/>
 
 		<Button
 			class="[grid-area:restart]"
@@ -347,16 +334,10 @@
 			</Button>
 		</div>
 	{:else if view === 'editor'}
-		<Editor
-			opening={currentOpening ?? openings[0]}
-			onError={(error) => (alert = errorAlert(error))}
-		>
+		<Editor opening={currentOpening ?? openings[0]}>
 			{#snippet controls()}
 				<Button icon="arrow-left" onClick={() => setView('board')}>Board</Button>
 			{/snippet}
-			{#if alert}
-				<Alert variant={alert.type}>{alert.text}</Alert>
-			{/if}
 		</Editor>
 	{/if}
 </main>
@@ -400,13 +381,12 @@
 				'opening    opening'
 				'turn       tools'
 				'history    history'
-				'alert      alert'
 				'board      board'
 				'restart    restart'
 				'undo       undo';
 
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-			grid-template-rows: auto auto 5rem auto minmax(0, 1fr) auto auto;
+			grid-template-rows: auto auto 5rem minmax(0, 1fr) auto auto;
 			gap: 0.5rem;
 		}
 		.turn-container {
@@ -422,7 +402,7 @@
 	}
 	@media (orientation: portrait) and (height < 44rem) {
 		.board-layout {
-			grid-template-rows: auto auto 3rem auto minmax(0, 1fr) auto auto;
+			grid-template-rows: auto auto 3rem minmax(0, 1fr) auto auto;
 			gap: 0.25rem;
 			--layout-padding: 0.5rem;
 		}
@@ -433,12 +413,11 @@
 			grid-template-areas:
 				'opening opening opening turn    turn    tools'
 				'history history history history history history'
-				'alert   alert   alert   alert   alert   alert'
 				'board   board   board   board   board   board'
 				'.       restart restart undo    undo    .';
 
 			grid-template-columns: repeat(6, minmax(0, 1fr));
-			grid-template-rows: auto 5rem auto minmax(0, 1fr) auto;
+			grid-template-rows: auto 5rem minmax(0, 1fr) auto;
 		}
 	}
 </style>

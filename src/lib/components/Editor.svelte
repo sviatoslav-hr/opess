@@ -5,6 +5,7 @@
 	import { createBoardFromOpeningNode, type Opening } from '$lib/chess/openings';
 	import { getPGNNextMoveVariations, type PGNMoveNode } from '$lib/chess/pgn';
 	import { PieceId } from '$lib/chess/piece';
+	import { getToast } from '$lib/components/ToastController.svelte';
 	import { KeyboardInput } from '$lib/input';
 	import { Camera, Renderer2d } from '$lib/renderer';
 	import { cn } from '$lib/utils';
@@ -30,11 +31,10 @@
 
 	interface Props {
 		opening: Opening;
-		onError?: (message: string) => void;
 		controls?: Snippet;
-		children?: Snippet;
 	}
-	let { opening, onError, controls, children }: Props = $props();
+	let { opening, controls }: Props = $props();
+	const toast = getToast();
 
 	let cursor = $state<Cursor | null>(null);
 	let debug = false;
@@ -351,12 +351,12 @@
 	function insertMove(parentNode: PGNMoveNode, moveAlgebraic: string): PGNMoveNode | null {
 		const [board, boardError] = createBoardFromOpeningNode(opening, parentNode);
 		if (boardError) {
-			onError?.(`Failed to create board from opening node: ${boardError.message}`);
+			toast.error(`Failed to create board from opening node: ${boardError.message}`);
 			return null;
 		}
 		const [move, moveError] = calculateMoveFromAlgebraic(board, moveAlgebraic);
 		if (moveError) {
-			onError?.(
+			toast.error(
 				`Failed to calculate move from algebraic ${moveAlgebraic}: ${JSON.stringify(moveError)}`
 			);
 			return null;
@@ -367,12 +367,12 @@
 				chessMoveInfoEquals(nextMove, moveInfo)
 			)
 		) {
-			onError?.(`Move ${moveAlgebraic} already exists as a continuation.`);
+			toast.error(`Move ${moveAlgebraic} already exists as a continuation.`);
 			return null;
 		}
 		const fullMoveNumber = board.fullMoveNumber;
 		if (!board.applyMove(move)) {
-			onError?.(`Failed to apply move ${moveAlgebraic}.`);
+			toast.error(`Failed to apply move ${moveAlgebraic}.`);
 			return null;
 		}
 		const moveNode: PGNMoveNode = {
@@ -383,6 +383,7 @@
 			prev: parentNode,
 		};
 		parentNode.next.push(moveNode);
+		toast.dismiss();
 		allOpeningBoxes = rebuildTreeBoxes();
 		return moveNode;
 	}
@@ -430,6 +431,5 @@
 				onInput={setScale}
 			/>
 		</div>
-		{@render children?.()}
 	</div>
 </div>
