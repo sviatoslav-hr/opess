@@ -11,10 +11,9 @@ const config = {
 			pages: 'dist',
 			assets: 'dist',
 		}),
-	},
-	paths: {
-		// NOTE: This is necessary for GitHub Pages deployment since it serves the app from a subdirectory.
-		base: process.env.NODE_ENV === 'production' ? '/open-chess' : '',
+		paths: {
+			base: process.env.NODE_ENV === 'production' ? '/opess' : '',
+		},
 	},
 };
 

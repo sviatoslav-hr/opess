@@ -3,6 +3,15 @@
 An application for learning and practicing chess opening.
 [Start learning](https://sviatoslav-hr.github.io/opess/)
 
+## Installing Opess
+
+On Android, use **Install app** or **Add to Home screen** in the browser menu.
+On iPhone or iPad, open Opess in Safari, tap **Share → Add to Home Screen**,
+and enable **Open as Web App** if shown.
+
+Open Opess online once to cache the board and openings for offline practice.
+Updates take effect after you close all Opess tabs and app windows and reopen it.
+
 ## Board controls
 
 Drag a piece to its destination, or click the piece and then the destination square.
@@ -52,3 +61,6 @@ You can also preview the production build:
 ```bas
 pnpm preview
 ```
+
+Visit `/opess/` on the preview server to test installation and offline use.
+The development server runs at `/` without the production service worker.
